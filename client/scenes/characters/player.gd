@@ -6,6 +6,7 @@ extends CharacterBody2D
 signal hp_cambio(actual: int, maximo: int)
 signal murio
 signal dash_cambio(disponible: bool)
+signal combo_cambio(conteo: int)
 
 const VELOCIDAD: float = 240.0
 const VELOCIDAD_DASH: float = 760.0
@@ -17,9 +18,14 @@ const VENTANA_COMBO: float = 0.25
 const DANOS_GOLPE: Array[int] = [12, 12, 18]
 const VELOCIDADES_GOLPE: Array[float] = [140.0, 180.0, 240.0]
 const DURACIONES_GOLPE: Array[float] = [0.22, 0.24, 0.3]
+const DANO_GIRO: int = 25
+const DURACION_GIRO: float = 0.35
+const COOLDOWN_GIRO: float = 3.0
+const TIEMPO_COMBO: float = 2.5
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var hitbox_ataque: Area2D = $AttackHitbox
+@onready var spin_hitbox: Area2D = $SpinHitbox
 @onready var health: Health = $Health
 
 var facing: Vector2 = Vector2.DOWN
@@ -27,9 +33,14 @@ var estado: String = "idle"
 var dash_disponible: bool = true
 var _knockback: Vector2 = Vector2.ZERO
 var _golpeados: Array = []
+var _golpeados_giro: Array = []
 var _paso_combo: int = 0
 var _ataque_timer: float = 0.0
 var _ventana_combo: float = 0.0
+var _cooldown_giro: float = 0.0
+var _giro_timer: float = 0.0
+var _conteo_combo: int = 0
+var _combo_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -37,9 +48,18 @@ func _ready() -> void:
     health.changed.connect(func(a: int, m: int): hp_cambio.emit(a, m))
     health.murio.connect(_on_murio)
     hitbox_ataque.body_entered.connect(_on_attack_hit)
+    spin_hitbox.body_entered.connect(_on_spin_hit)
 
 
 func _physics_process(delta: float) -> void:
+    if _conteo_combo > 0:
+        _combo_timer -= delta
+        if _combo_timer <= 0.0:
+            _conteo_combo = 0
+            combo_cambio.emit(0)
+    if _cooldown_giro > 0.0:
+        _cooldown_giro -= delta
+
     match estado:
         "idle":
             _procesar_idle(delta)
@@ -47,6 +67,8 @@ func _physics_process(delta: float) -> void:
             _procesar_dash(delta)
         "ataque":
             _procesar_ataque(delta)
+        "giro":
+            _procesar_giro(delta)
         "dolor":
             _procesar_dolor(delta)
         "muerto":
@@ -74,6 +96,8 @@ func _procesar_idle(delta: float) -> void:
         else:
             _paso_combo = 0
         _empezar_ataque()
+    elif Input.is_action_just_pressed("attack2") and _cooldown_giro <= 0.0:
+        _empezar_giro()
 
 
 func _empezar_dash() -> void:
@@ -141,6 +165,45 @@ func _on_attack_hit(body: Node2D) -> void:
     if body.has_method("recibir_dano"):
         body.recibir_dano(DANOS_GOLPE[_paso_combo], global_position)
         AudioManager.play_sfx("hit_enemy")
+        _conteo_combo += 1
+        _combo_timer = TIEMPO_COMBO
+        combo_cambio.emit(_conteo_combo)
+
+
+func _empezar_giro() -> void:
+    if estado != "idle":
+        return
+    estado = "giro"
+    _golpeados_giro.clear()
+    spin_hitbox.monitoring = true
+    _giro_timer = DURACION_GIRO
+    _cooldown_giro = COOLDOWN_GIRO
+    velocity = Vector2.ZERO
+    AudioManager.play_sfx("attack_swing")
+    CombatFX.shake(0.3, 0.15)
+    var tw: Tween = create_tween()
+    tw.tween_property(sprite, "rotation", rotation + TAU, DURACION_GIRO)
+
+
+func _procesar_giro(delta: float) -> void:
+    _giro_timer -= delta
+    move_and_slide()
+    if _giro_timer <= 0.0:
+        spin_hitbox.monitoring = false
+        sprite.rotation = 0.0
+        estado = "idle"
+
+
+func _on_spin_hit(body: Node2D) -> void:
+    if body in _golpeados_giro:
+        return
+    _golpeados_giro.append(body)
+    if body.has_method("recibir_dano"):
+        body.recibir_dano(DANO_GIRO, global_position)
+        AudioManager.play_sfx("hit_enemy")
+        _conteo_combo += 1
+        _combo_timer = TIEMPO_COMBO
+        combo_cambio.emit(_conteo_combo)
 
 
 func tomar_dano(cantidad: int, desde: Vector2) -> void:
@@ -153,7 +216,10 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     hitbox_ataque.monitoring = false
     hitbox_ataque.position = Vector2.ZERO
     hitbox_ataque.scale = Vector2.ONE
+    spin_hitbox.monitoring = false
     _paso_combo = 0
+    _conteo_combo = 0
+    combo_cambio.emit(0)
     _knockback = (global_position - desde).normalized() * 320
     health.establecer_invulnerable(true)
     AudioManager.play_sfx("hit_player")

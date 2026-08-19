@@ -20,6 +20,7 @@ const ALTO_MUNDO: float = 900.0
 @onready var hud_dash: ProgressBar = $HUD/DashBar
 @onready var hud_loot: Label = $HUD/LootLabel
 @onready var hud_enemy: Label = $HUD/EnemyLabel
+@onready var hud_combo: Label = $HUD/ComboLabel
 
 var restantes: int = 0
 
@@ -38,6 +39,8 @@ func _ready() -> void:
     player.murio.connect(_on_player_murio)
     player.dash_cambio.connect(func(disponible: bool):
         hud_dash.value = 100.0 if disponible else 0.0)
+    player.combo_cambio.connect(func(conteo: int):
+        hud_combo.text = "Combo: %d" % conteo if conteo >= 2 else "")
     GameManager.loot_cambiado.connect(func(total: int):
         hud_loot.text = "Oro: %d" % total)
 

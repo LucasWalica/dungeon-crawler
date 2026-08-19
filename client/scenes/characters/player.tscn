@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/characters/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/combat/health.gd" id="1_health"]
@@ -10,6 +10,9 @@ size = Vector2(28, 28)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ataque"]
 size = Vector2(44, 26)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_giro"]
+radius = 60.0
 
 [node name="Player" type="CharacterBody2D"]
 motion_mode = 1
@@ -34,6 +37,14 @@ collision_mask = 2
 
 [node name="AttackShape" type="CollisionShape2D" parent="AttackHitbox"]
 shape = SubResource("RectangleShape2D_ataque")
+
+[node name="SpinHitbox" type="Area2D" parent="."]
+monitoring = false
+collision_layer = 0
+collision_mask = 2
+
+[node name="SpinShape" type="CollisionShape2D" parent="SpinHitbox"]
+shape = SubResource("CircleShape2D_giro")
 
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("1_cam")
