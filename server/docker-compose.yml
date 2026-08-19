@@ -1,0 +1,31 @@
+# Entorno de desarrollo del backend.
+# Servicios: postgres + api de Django con autorecarga.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: botv
+      POSTGRES_USER: botv
+      POSTGRES_PASSWORD: botv_dev_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U botv -d botv"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
