@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scenes/arena/arena.gd" id="1_arena"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="1_player_scene"]
+[ext_resource type="PackedScene" path="res://scenes/arena/pillar.tscn" id="1_pillar"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tope"]
 size = Vector2(1600, 40)
@@ -53,6 +54,24 @@ position = Vector2(790, 0)
 shape = SubResource("RectangleShape2D_lados")
 
 [node name="Player" parent="." instance=ExtResource("1_player_scene")]
+
+[node name="Pillar1" parent="." instance=ExtResource("1_pillar")]
+position = Vector2(-280, -180)
+
+[node name="Pillar2" parent="." instance=ExtResource("1_pillar")]
+position = Vector2(-140, 220)
+
+[node name="Pillar3" parent="." instance=ExtResource("1_pillar")]
+position = Vector2(140, -220)
+
+[node name="Pillar4" parent="." instance=ExtResource("1_pillar")]
+position = Vector2(280, 180)
+
+[node name="Pillar5" parent="." instance=ExtResource("1_pillar")]
+position = Vector2(-280, 40)
+
+[node name="Pillar6" parent="." instance=ExtResource("1_pillar")]
+position = Vector2(280, -40)
 
 [node name="PlayerSpawn" type="Marker2D" parent="."]
 position = Vector2(0, 150)
