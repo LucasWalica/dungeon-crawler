@@ -6,6 +6,7 @@ extends Node2D
 
 const SlimeScene: PackedScene = preload("res://scenes/enemies/slime.tscn")
 const ArcherScene: PackedScene = preload("res://scenes/enemies/archer.tscn")
+const BruteScene: PackedScene = preload("res://scenes/enemies/brute.tscn")
 const ANCHO_MUNDO: float = 1600.0
 const ALTO_MUNDO: float = 900.0
 
@@ -14,6 +15,7 @@ const ALTO_MUNDO: float = 900.0
 @onready var player_spawn: Marker2D = $PlayerSpawn
 @onready var enemy_spawns: Node2D = $EnemySpawns
 @onready var archer_spawns: Node2D = $ArcherSpawns
+@onready var brute_spawns: Node2D = $BruteSpawns
 @onready var hud_health: ProgressBar = $HUD/HealthBar
 @onready var hud_dash: ProgressBar = $HUD/DashBar
 @onready var hud_loot: Label = $HUD/LootLabel
@@ -50,12 +52,15 @@ func _process(delta: float) -> void:
 func _armar_sala() -> void:
     for e in enemies.get_children():
         e.queue_free()
-    restantes = enemy_spawns.get_child_count() + archer_spawns.get_child_count()
+    restantes = enemy_spawns.get_child_count() + archer_spawns.get_child_count() \
+        + brute_spawns.get_child_count()
     hud_enemy.text = "Enemigos: %d" % restantes
     for i in range(enemy_spawns.get_child_count()):
         _espawnear(SlimeScene, enemy_spawns.get_child(i))
     for i in range(archer_spawns.get_child_count()):
         _espawnear(ArcherScene, archer_spawns.get_child(i))
+    for i in range(brute_spawns.get_child_count()):
+        _espawnear(BruteScene, brute_spawns.get_child(i))
 
 
 func _espawnear(escena: PackedScene, marker: Marker2D) -> void:

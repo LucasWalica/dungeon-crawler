@@ -80,6 +80,7 @@ func _empezar_dash() -> void:
     estado = "dash"
     dash_disponible = false
     dash_cambio.emit(false)
+    AudioManager.play_sfx("dash")
     health.establecer_invulnerable(true)
     get_tree().create_timer(COOLDOWN_DASH).timeout.connect(func():
         dash_disponible = true
@@ -112,6 +113,7 @@ func _empezar_ataque() -> void:
     _ataque_timer = DURACIONES_GOLPE[_paso_combo]
     velocity = facing * VELOCIDADES_GOLPE[_paso_combo]
     _ventana_combo = 0.0
+    AudioManager.play_sfx("attack_swing")
     CombatFX.hit_stop(0.05 if _paso_combo < 2 else 0.08)
     var tw: Tween = create_tween()
     tw.tween_property(sprite, "scale", Vector2(1.2, 0.8), 0.06)
@@ -138,6 +140,7 @@ func _on_attack_hit(body: Node2D) -> void:
     _golpeados.append(body)
     if body.has_method("recibir_dano"):
         body.recibir_dano(DANOS_GOLPE[_paso_combo], global_position)
+        AudioManager.play_sfx("hit_enemy")
 
 
 func tomar_dano(cantidad: int, desde: Vector2) -> void:
@@ -153,6 +156,7 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     _paso_combo = 0
     _knockback = (global_position - desde).normalized() * 320
     health.establecer_invulnerable(true)
+    AudioManager.play_sfx("hit_player")
     sprite.modulate = Color(2, 0.5, 0.5)
     CombatFX.shake(0.6, 0.2)
     CombatFX.numero_dano(str(cantidad), global_position, Color(1, 0.4, 0.3))

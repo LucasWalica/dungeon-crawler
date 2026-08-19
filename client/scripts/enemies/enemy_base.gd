@@ -9,6 +9,8 @@ extends CharacterBody2D
 signal muerto(posicion: Vector2)
 
 const LootScene: PackedScene = preload("res://scenes/effects/loot.tscn")
+const HeartScene: PackedScene = preload("res://scenes/effects/heart.tscn")
+const PROB_CORAZON: float = 0.25
 
 @export var velocidad: float = 130.0
 @export var velocidad_patrulla: float = 55.0
@@ -255,6 +257,7 @@ func _on_murio() -> void:
     _muerto = true
     set_collision_layer(0)
     set_collision_mask(0)
+    AudioManager.play_sfx("enemy_death")
     var tw: Tween = create_tween()
     tw.tween_property(sprite, "modulate:a", 0.0, 0.4)
     tw.tween_callback(func():
@@ -264,6 +267,12 @@ func _on_murio() -> void:
 
 
 func _soltar_loot() -> void:
+    var escena_actual: Node = get_tree().current_scene
     var loot: Area2D = LootScene.instantiate()
-    get_tree().current_scene.add_child(loot)
+    escena_actual.add_child(loot)
     loot.global_position = global_position
+    # Probabilidad de soltar un corazón de curación.
+    if randf() < PROB_CORAZON:
+        var heart: Area2D = HeartScene.instantiate()
+        escena_actual.add_child(heart)
+        heart.global_position = global_position + Vector2(randf_range(-14, 14), randf_range(-14, 14))

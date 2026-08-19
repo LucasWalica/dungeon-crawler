@@ -12,4 +12,5 @@ func _on_body_entered(body: Node2D) -> void:
     if body.is_in_group("player"):
         GameManager.anadir_loot(1)
         CombatFX.numero_dano("+1", global_position, Color(1, 0.8, 0.2))
+        AudioManager.play_sfx("loot")
         queue_free()
