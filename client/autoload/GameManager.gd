@@ -12,6 +12,11 @@ signal loot_cambiado(total: int)
 signal xp_cambio(nivel: int, xp: int, necesaria: int)
 signal perk_disponible
 signal perk_cambio
+signal mochila_cambio
+signal equip_cambio
+signal fragmentos_cambio(valor: int)
+
+const MAX_MOCHILA: int = 12
 
 ## Catálogo de perks disponibles (id -> nombre y descripción).
 const PERKS := {
@@ -31,6 +36,9 @@ var xp: int = 0
 var nivel: int = 1
 var perk_puntos: int = 0
 var perks: Array[String] = []
+var mochila: Array[Dictionary] = []
+var equipadas: Dictionary = {"arma": {}, "armadura": {}}
+var fragmentos: int = 0
 
 
 func iniciar_run(seed_run: int) -> void:
@@ -41,6 +49,9 @@ func iniciar_run(seed_run: int) -> void:
     nivel = 1
     perk_puntos = 0
     perks.clear()
+    mochila.clear()
+    equipadas = {"arma": {}, "armadura": {}}
+    fragmentos = 0
     var generador := RunGenerator.new()
     generador.generar(seed_run)
     run = generador.salas
@@ -115,3 +126,67 @@ func ganar_perk(id: String) -> void:
     perks.append(id)
     perk_puntos = maxi(perk_puntos - 1, 0)
     perk_cambio.emit()
+
+
+func anadir_item(item: Dictionary) -> bool:
+    """Mete un objeto en la mochila. Devuelve false si está llena."""
+    if mochila.size() >= MAX_MOCHILA:
+        return false
+    mochila.append(item)
+    mochila_cambio.emit()
+    return true
+
+
+func equipar_item_uid(uid: int) -> void:
+    """Equipa el objeto de la mochila en su hueco (el anterior vuelve a la bolsa)."""
+    var indice: int = _indice_item(uid)
+    if indice == -1:
+        return
+    var item: Dictionary = mochila[indice]
+    mochila.remove_at(indice)
+    var slot: String = item.get("slot", "arma")
+    var previo: Dictionary = equipadas[slot]
+    if previo:
+        mochila.append(previo)
+    equipadas[slot] = item
+    mochila_cambio.emit()
+    equip_cambio.emit()
+
+
+func extraer_todo() -> void:
+    """Convierte toda la mochila en fragmentos (más según la rareza)."""
+    for item in mochila:
+        fragmentos += _fragmentos_item(item)
+    mochila.clear()
+    mochila_cambio.emit()
+    fragmentos_cambio.emit(fragmentos)
+
+
+func stats_equipadas() -> Dictionary:
+    """Suma de stats de los objetos equipados (arma + armadura)."""
+    var total := {"dano": 0, "vida": 0, "velocidad": 0, "dash_cd": 0, "armadura": 0}
+    for slot in equipadas:
+        var item: Dictionary = equipadas[slot]
+        if not item.is_empty():
+            for k in total:
+                total[k] += item.get("stats", {}).get(k, 0)
+    return total
+
+
+func _indice_item(uid: int) -> int:
+    for i in range(mochila.size()):
+        if mochila[i].get("uid", -1) == uid:
+            return i
+    return -1
+
+
+func _fragmentos_item(item: Dictionary) -> int:
+    match item.get("raridad", "comun"):
+        "comun":
+            return 1
+        "raro":
+            return 2
+        "epico":
+            return 4
+        _:
+            return 1

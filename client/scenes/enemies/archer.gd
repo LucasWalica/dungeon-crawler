@@ -23,6 +23,7 @@ func _preparar() -> void:
     mantener_distancia = true
     distancia_ideal = 260.0
     xp_valor = 12
+    prob_drop_item = 0.08
 
 
 func _puede_atacar(dist: float) -> bool:

@@ -10,6 +10,8 @@ signal muerto(posicion: Vector2)
 
 const LootScene: PackedScene = preload("res://scenes/effects/loot.tscn")
 const HeartScene: PackedScene = preload("res://scenes/effects/heart.tscn")
+const ItemDropScene: PackedScene = preload("res://scenes/effects/item_drop.tscn")
+const ItemFactoryScript: Script = preload("res://scripts/items/item_factory.gd")
 const PROB_CORAZON: float = 0.25
 
 @export var velocidad: float = 130.0
@@ -23,6 +25,8 @@ const PROB_CORAZON: float = 0.25
 @export var mantener_distancia: bool = false # kiting (arquero)
 @export var distancia_ideal: float = 0.0     # distancia que intenta mantener
 @export var xp_valor: int = 10
+@export var prob_drop_item: float = 0.0
+@export var drop_rareza: String = "raro"
 
 const DURACION_DOLOR: float = 0.2
 const TIEMPO_MEMORIA: float = 2.0
@@ -298,3 +302,9 @@ func _soltar_loot() -> void:
         var heart: Area2D = HeartScene.instantiate()
         escena_actual.add_child(heart)
         heart.global_position = global_position + Vector2(randf_range(-14, 14), randf_range(-14, 14))
+    # Probabilidad de soltar un objeto (según el tipo de enemigo).
+    if randf() < prob_drop_item:
+        var drop: Area2D = ItemDropScene.instantiate()
+        escena_actual.add_child(drop)
+        drop.configurar(ItemFactoryScript.new().crear_aleatorio(drop_rareza))
+        drop.global_position = global_position + Vector2(randf_range(-14, 14), randf_range(-14, 14))

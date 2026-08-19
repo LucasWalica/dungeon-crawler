@@ -26,6 +26,9 @@ const ALTO_MUNDO: float = 900.0
 @onready var hud_xp: ProgressBar = $HUD/XpBar
 @onready var boss_label: Label = $HUD/BossLabel
 @onready var end_label: Label = $HUD/EndLabel
+@onready var hud_mochila: Label = $HUD/MochilaLabel
+@onready var hud_equip: Label = $HUD/EquipLabel
+@onready var hud_fragmentos: Label = $HUD/FragmentosLabel
 @onready var perk_layer: CanvasLayer = $PerkLayer
 @onready var perk_title: Label = $PerkLayer/Title
 @onready var perk_buttons: Array = [
@@ -33,6 +36,9 @@ const ALTO_MUNDO: float = 900.0
     $PerkLayer/Button2,
     $PerkLayer/Button3,
 ]
+@onready var inv_layer: CanvasLayer = $InventoryLayer
+@onready var inv_items: VBoxContainer = $InventoryLayer/Items
+@onready var inv_extra: Button = $InventoryLayer/ExtraButton
 
 var restantes: int = 0
 var _config: Dictionary = {}
@@ -69,11 +75,19 @@ func _ready() -> void:
         hud_xp.value = x)
     GameManager.perk_disponible.connect(_on_perk_disponible)
     for i in range(perk_buttons.size()):
-        perk_buttons[i].pressed.connect(func(): _seleccionar_perk(i))
+        perk_buttons[i].pressed.connect(_seleccionar_perk.bind(i))
+    inv_extra.pressed.connect(_extraer_todo)
+    GameManager.mochila_cambio.connect(_actualizar_hud_mochila)
+    GameManager.equip_cambio.connect(_actualizar_hud_equip)
+    GameManager.fragmentos_cambio.connect(func(v: int):
+        hud_fragmentos.text = "Fragmentos: %d" % v)
 
     hud_nivel.text = "Nivel %d" % GameManager.nivel
     hud_xp.max_value = GameManager.xp_necesaria()
     hud_xp.value = GameManager.xp
+    _actualizar_hud_mochila()
+    _actualizar_hud_equip()
+    hud_fragmentos.text = "Fragmentos: %d" % GameManager.fragmentos
 
     if _config.tipo == "boss":
         hud_room.text = "JEFE — Sala %d/%d" % [GameManager.sala_actual + 1, GameManager.run.size()]
@@ -84,9 +98,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-    if Input.is_key_pressed(KEY_R):
+    if Input.is_key_pressed(KEY_R) and not inv_layer.visible:
         GameManager.iniciar_run(randi())
         SceneManager.cambiar_a("res://scenes/run/room.tscn")
+    if Input.is_action_just_pressed("inventory") and not perk_layer.visible:
+        _toggle_inventario()
+    if Input.is_action_just_pressed("ui_cancel") and inv_layer.visible:
+        _cerrar_inventario()
 
 
 func _armar_sala() -> void:
@@ -140,6 +158,8 @@ func _configurar_boss(boss: CharacterBody2D) -> void:
     boss.sprite.scale = Vector2(2.8, 2.8)
     boss.sprite.modulate = Color(1, 0.25, 0.25)
     boss.xp_valor = 150
+    boss.prob_drop_item = 1.0
+    boss.drop_rareza = "epico"
     boss_label.show()
 
 
@@ -225,3 +245,53 @@ func _respawn_jugador() -> void:
     player.set_collision_layer(1)
     player.set_collision_mask(4)
     player.show()
+
+
+func _toggle_inventario() -> void:
+    if inv_layer.visible:
+        _cerrar_inventario()
+    else:
+        get_tree().paused = true
+        _refrescar_inventario()
+        inv_layer.show()
+
+
+func _cerrar_inventario() -> void:
+    inv_layer.hide()
+    get_tree().paused = false
+
+
+func _refrescar_inventario() -> void:
+    for hijo in inv_items.get_children():
+        hijo.queue_free()
+    for item in GameManager.mochila:
+        inv_items.add_child(_crear_boton_item(item))
+
+
+func _crear_boton_item(item: Dictionary) -> Button:
+    var b := Button.new()
+    b.custom_minimum_size = Vector2(400, 44)
+    b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+    b.text = "%s [%s] (%s)" % [item.nombre, item.raridad, item.slot]
+    b.pressed.connect(_equipar_item.bind(item.uid))
+    return b
+
+
+func _equipar_item(uid: int) -> void:
+    GameManager.equipar_item_uid(uid)
+    _refrescar_inventario()
+
+
+func _extraer_todo() -> void:
+    GameManager.extraer_todo()
+    _refrescar_inventario()
+
+
+func _actualizar_hud_mochila() -> void:
+    hud_mochila.text = "Bolsa: %d/%d" % [GameManager.mochila.size(), GameManager.MAX_MOCHILA]
+
+
+func _actualizar_hud_equip() -> void:
+    var arma: String = GameManager.equipadas.get("arma", {}).get("nombre", "—")
+    var armadura: String = GameManager.equipadas.get("armadura", {}).get("nombre", "—")
+    hud_equip.text = "Arma: %s — Escudo: %s" % [arma, armadura]

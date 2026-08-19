@@ -22,6 +22,7 @@ func _preparar() -> void:
     medio_fov = 45.0
     radio_deteccion_cercana = 40.0
     xp_valor = 20
+    prob_drop_item = 0.15
 
 
 func _iniciar_ataque() -> void:
