@@ -22,6 +22,7 @@ func _preparar() -> void:
     medio_fov = 60.0
     mantener_distancia = true
     distancia_ideal = 260.0
+    xp_valor = 12
 
 
 func _puede_atacar(dist: float) -> bool:

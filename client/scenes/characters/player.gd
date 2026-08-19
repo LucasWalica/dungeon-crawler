@@ -49,6 +49,23 @@ func _ready() -> void:
     health.murio.connect(_on_murio)
     hitbox_ataque.body_entered.connect(_on_attack_hit)
     spin_hitbox.body_entered.connect(_on_spin_hit)
+    GameManager.perk_cambio.connect(_aplicar_perks)
+    _aplicar_perks()
+
+
+func _cuenta_perk(id: String) -> int:
+    return GameManager.perk_cuenta(id)
+
+
+func _aplicar_perks() -> void:
+    """Reaplica los perks acumulados (p.ej. vida máxima) tras ganar uno."""
+    var vidas: int = _cuenta_perk("vida")
+    var nuevo_maximo: int = 100 + 25 * vidas
+    var delta: int = nuevo_maximo - health.maximo
+    health.maximo = nuevo_maximo
+    if delta > 0:
+        health.actual = mini(health.actual + delta, health.maximo)
+        hp_cambio.emit(health.actual, health.maximo)
 
 
 func _physics_process(delta: float) -> void:
@@ -85,7 +102,7 @@ func _procesar_idle(delta: float) -> void:
     var dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
     if dir != Vector2.ZERO:
         facing = dir
-    velocity = dir * VELOCIDAD
+    velocity = dir * VELOCIDAD * (1.0 + 0.12 * _cuenta_perk("velocidad"))
     move_and_slide()
 
     if Input.is_action_just_pressed("dash") and dash_disponible:
@@ -106,7 +123,7 @@ func _empezar_dash() -> void:
     dash_cambio.emit(false)
     AudioManager.play_sfx("dash")
     health.establecer_invulnerable(true)
-    get_tree().create_timer(COOLDOWN_DASH).timeout.connect(func():
+    get_tree().create_timer(COOLDOWN_DASH * pow(0.8, _cuenta_perk("dash_cd"))).timeout.connect(func():
         dash_disponible = true
         dash_cambio.emit(true))
     get_tree().create_timer(DURACION_DASH).timeout.connect(_terminar_dash)
@@ -163,7 +180,8 @@ func _on_attack_hit(body: Node2D) -> void:
         return
     _golpeados.append(body)
     if body.has_method("recibir_dano"):
-        body.recibir_dano(DANOS_GOLPE[_paso_combo], global_position)
+        var d: int = int(round(DANOS_GOLPE[_paso_combo] * (1.0 + 0.15 * _cuenta_perk("dano"))))
+        body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
         _conteo_combo += 1
         _combo_timer = TIEMPO_COMBO
@@ -177,7 +195,7 @@ func _empezar_giro() -> void:
     _golpeados_giro.clear()
     spin_hitbox.monitoring = true
     _giro_timer = DURACION_GIRO
-    _cooldown_giro = COOLDOWN_GIRO
+    _cooldown_giro = COOLDOWN_GIRO * pow(0.75, _cuenta_perk("giro_cd"))
     velocity = Vector2.ZERO
     AudioManager.play_sfx("attack_swing")
     CombatFX.shake(0.3, 0.15)
@@ -199,7 +217,8 @@ func _on_spin_hit(body: Node2D) -> void:
         return
     _golpeados_giro.append(body)
     if body.has_method("recibir_dano"):
-        body.recibir_dano(DANO_GIRO, global_position)
+        var d: int = int(round(DANO_GIRO * (1.0 + 0.15 * _cuenta_perk("dano"))))
+        body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
         _conteo_combo += 1
         _combo_timer = TIEMPO_COMBO
@@ -210,7 +229,8 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     """Recibe daño externo (enemigos, trampas). Gestiona estados y i-frames."""
     if estado in ["dash", "dolor", "muerto"]:
         return
-    if not health.recibir_dano(cantidad):
+    var d: int = maxi(int(round(cantidad * pow(0.88, _cuenta_perk("armadura")))), 1)
+    if not health.recibir_dano(d):
         return
     estado = "dolor"
     hitbox_ataque.monitoring = false
@@ -225,7 +245,7 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     AudioManager.play_sfx("hit_player")
     sprite.modulate = Color(2, 0.5, 0.5)
     CombatFX.shake(0.6, 0.2)
-    CombatFX.numero_dano(str(cantidad), global_position, Color(1, 0.4, 0.3))
+    CombatFX.numero_dano(str(d), global_position, Color(1, 0.4, 0.3))
     get_tree().create_timer(0.1).timeout.connect(func():
         if is_instance_valid(self):
             sprite.modulate = Color.WHITE)

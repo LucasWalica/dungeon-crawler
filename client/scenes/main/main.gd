@@ -1,7 +1,8 @@
 extends Node2D
 ## Pantalla de título (menú principal provisional, Fase 1).
-## Pulsa Enter o Espacio para entrar a la arena de combate.
+## Pulsa Enter o Espacio para arrancar una run nueva.
 
 func _process(delta: float) -> void:
     if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
-        SceneManager.cambiar_a("res://scenes/arena/arena.tscn")
+        GameManager.iniciar_run(randi())
+        SceneManager.cambiar_a("res://scenes/run/room.tscn")

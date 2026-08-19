@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/run/exit_door.gd" id="1_door"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_puerta"]
+size = Vector2(60, 90)
+
+[node name="ExitDoor" type="Area2D"]
+collision_layer = 0
+collision_mask = 1
+script = ExtResource("1_door")
+
+[node name="Collision" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_puerta")
+
+[node name="Visual" type="Polygon2D" parent="."]
+color = Color(1, 0.85, 0.35, 0.9)
+polygon = PackedVector2Array(-30, -45, 30, -45, 30, 45, -30, 45)
+
+[node name="Label" type="Label" parent="."]
+offset_left = -60.0
+offset_top = -66.0
+offset_right = 60.0
+offset_bottom = -46.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
+text = "SALIDA"

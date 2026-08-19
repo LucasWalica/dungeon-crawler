@@ -1,27 +1,72 @@
 extends Node
 ## Gestor global del estado del juego (autoload).
 ##
-## Fase 0: solo esqueleto. Aquí vivirá a partir de la Fase 2 el estado de la
-## run (reliquias, mochila, progreso), que se comunica con el backend vía
-## NetworkManager.
+## Fase 2: estado de la run (grafo de salas con seed, sala actual, oro),
+## progresión de personaje (XP/nivel/perks) y navegación entre salas.
+## El progreso persistente se comunica con el backend vía NetworkManager en Fase 3.
 
 signal run_iniciada
 signal run_terminada(resultado)
+signal sala_cambiada(index: int, total: int)
 signal loot_cambiado(total: int)
+signal xp_cambio(nivel: int, xp: int, necesaria: int)
+signal perk_disponible
+signal perk_cambio
+
+## Catálogo de perks disponibles (id -> nombre y descripción).
+const PERKS := {
+    "dano": {"nombre": "Fuerza", "descripcion": "+15% daño"},
+    "vida": {"nombre": "Vitalidad", "descripcion": "+25 vida máxima"},
+    "velocidad": {"nombre": "Celeridad", "descripcion": "+12% velocidad"},
+    "dash_cd": {"nombre": "Reflejos", "descripcion": "-20% recarga de dash"},
+    "giro_cd": {"nombre": "Maestría", "descripcion": "-25% recarga de giro"},
+    "armadura": {"nombre": "Templanza", "descripcion": "-12% daño recibido"},
+}
 
 var partida_actual: Dictionary = {}
 var loot_total: int = 0
+var run: Array[Dictionary] = []
+var sala_actual: int = 0
+var xp: int = 0
+var nivel: int = 1
+var perk_puntos: int = 0
+var perks: Array[String] = []
 
 
 func iniciar_run(seed_run: int) -> void:
     """Arranca una nueva run con una semilla concreta (la manda el servidor)."""
     partida_actual = {"seed": seed_run, "iniciada": true}
+    loot_total = 0
+    xp = 0
+    nivel = 1
+    perk_puntos = 0
+    perks.clear()
+    var generador := RunGenerator.new()
+    generador.generar(seed_run)
+    run = generador.salas
+    sala_actual = 0
     run_iniciada.emit()
+
+
+func sala_config() -> Dictionary:
+    """Configuración de la sala en la que está el jugador."""
+    return run[sala_actual]
+
+
+func siguiente_sala() -> bool:
+    """Avanza a la siguiente sala. Devuelve false si la run ha terminado."""
+    if sala_actual >= run.size() - 1:
+        terminar_run({"salas": run.size(), "oro": loot_total, "nivel": nivel})
+        return false
+    sala_actual += 1
+    sala_cambiada.emit(sala_actual, run.size())
+    return true
 
 
 func terminar_run(resultado: Dictionary) -> void:
     """Cierra la run actual y emite el resultado para que la UI lo muestre."""
     partida_actual = {}
+    run = []
     run_terminada.emit(resultado)
 
 
@@ -29,3 +74,44 @@ func anadir_loot(cantidad: int) -> void:
     """Suma oro a la run actual y notifica a la UI."""
     loot_total += cantidad
     loot_cambiado.emit(loot_total)
+
+
+func anadir_xp(cantidad: int) -> void:
+    """Suma XP y sube de nivel cuando toca, otorgando un punto de perk."""
+    xp += cantidad
+    var necesaria: int = xp_necesaria()
+    while xp >= necesaria:
+        xp -= necesaria
+        nivel += 1
+        perk_puntos += 1
+        perk_disponible.emit()
+        necesaria = xp_necesaria()
+    xp_cambio.emit(nivel, xp, necesaria)
+
+
+func xp_necesaria() -> int:
+    return 15 + (nivel - 1) * 10
+
+
+func perk_cuenta(id: String) -> int:
+    var c: int = 0
+    for p in perks:
+        if p == id:
+            c += 1
+    return c
+
+
+func perks_disponibles() -> Array[String]:
+    """Tres perks aleatorios distintos para mostrar al subir de nivel."""
+    var pool: Array = PERKS.keys()
+    pool.shuffle()
+    var res: Array[String] = []
+    for i in range(mini(3, pool.size())):
+        res.append(pool[i])
+    return res
+
+
+func ganar_perk(id: String) -> void:
+    perks.append(id)
+    perk_puntos = maxi(perk_puntos - 1, 0)
+    perk_cambio.emit()

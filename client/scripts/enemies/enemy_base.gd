@@ -22,6 +22,7 @@ const PROB_CORAZON: float = 0.25
 @export var rango_ataque: float = 34.0
 @export var mantener_distancia: bool = false # kiting (arquero)
 @export var distancia_ideal: float = 0.0     # distancia que intenta mantener
+@export var xp_valor: int = 10
 
 const DURACION_DOLOR: float = 0.2
 const TIEMPO_MEMORIA: float = 2.0
@@ -92,6 +93,15 @@ func _physics_process(delta: float) -> void:
             _procesar_atacar(delta, ve_jugador)
         "volver":
             _procesar_volver(delta, ve_jugador)
+
+
+func escalar(profundidad: int) -> void:
+    """Escala vida y daño según la profundidad de la sala de la run."""
+    var hp_mult: float = 1.0 + 0.12 * (profundidad - 1)
+    var dmg_mult: float = 1.0 + 0.08 * (profundidad - 1)
+    health.maximo = int(round(health.maximo * hp_mult))
+    health.actual = health.maximo
+    dano = int(round(dano * dmg_mult))
 
 
 func _detectar_jugador() -> bool:
@@ -268,6 +278,8 @@ func _on_murio() -> void:
     set_collision_layer(0)
     set_collision_mask(0)
     AudioManager.play_sfx("enemy_death")
+    GameManager.anadir_xp(xp_valor)
+    CombatFX.numero_dano("+%d XP" % xp_valor, global_position + Vector2(0, -24), Color(0.65, 0.75, 1))
     var tw: Tween = create_tween()
     tw.tween_property(sprite, "modulate:a", 0.0, 0.4)
     tw.tween_callback(func():
