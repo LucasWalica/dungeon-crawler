@@ -280,6 +280,9 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     var d: int = maxi(int(round(cantidad * pow(0.88, _cuenta_perk("armadura")) * (1.0 - (_stats_item("armadura") + float(_clase().get("armadura", 0))) / 100.0))), 1)
     if not health.recibir_dano(d):
         return
+    if health.actual <= 0:
+        # El golpe fue letal: _on_murio ya marcó el estado "muerto".
+        return
     estado = "dolor"
     hitbox_ataque.monitoring = false
     hitbox_ataque.position = Vector2.ZERO

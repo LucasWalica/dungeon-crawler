@@ -50,9 +50,10 @@ func _abrir() -> void:
         drop.configurar(ItemFactoryScript.new().crear_aleatorio(_rareza()))
         drop.global_position = global_position + Vector2(-20, 0)
     elif r < 0.8:
-        GameManager.fragmentos += _fragmentos()
+        var frag: int = _fragmentos()
+        GameManager.fragmentos += frag
         GameManager.fragmentos_cambio.emit(GameManager.fragmentos)
-        CombatFX.numero_dano("+%d fragmentos" % _fragmentos(), global_position + Vector2(0, -30), Color(0.6, 0.8, 1))
+        CombatFX.numero_dano("+%d fragmentos" % frag, global_position + Vector2(0, -30), Color(0.6, 0.8, 1))
     var heart: Area2D = HeartScene.instantiate()
     get_tree().current_scene.add_child(heart)
     heart.global_position = global_position + Vector2(20, 0)

@@ -157,8 +157,14 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
   auto-buffs (furía, nova, regeneración, guardián, armadura fundida, lluvia de lava) y
   paneles de estado del personaje (Tab) y del rival objetivo (auto-apuntado). Mapa
   rediseñado a mazmorra interconectada persistente (exploración con niebla, cofres,
-  minimapa, pasajes abiertos, jefe = run completa sin fin de run). Login pendiente
-  (se testea sin él).
+  minimapa, pasajes abiertos, jefe = run completa sin fin de run). Resolución fijada a
+  1920×1080 (HUD y paneles de mazmorra/taberna/menú reescalados). Cobertura de tests
+  headless: 12 escenas de test (generación 5×5, boss, patrones, perks, UI de sala, combate
+  melee/giro, exploración, respawn, inventario/pausa, dash/i-frames, resolución, flujo con
+  servidor). Bugs corregidos: golpe letal ya no vuelve al estado "dolor" (respawn correcto),
+  Esc cierra inventario/modal con el árbol pausado, tween de muerte ignora la pausa del
+  modal de perks (las salas se limpian siempre), cofres sin doble cálculo de fragmentos.
+  Login pendiente (se testea sin él).
 - Generador procedural de grafo con seed: 12-16 salas, boss final garantizado, 1-2 miniboss,
   ratio 60/25/15, escalado por nivel de bioma.
 - Itemización bases+prefijos+sufijos, rarezas, drop instanciado, mochila limitada,

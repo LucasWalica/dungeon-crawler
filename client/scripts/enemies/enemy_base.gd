@@ -354,6 +354,9 @@ func _on_murio() -> void:
     AudioManager.play_sfx("enemy_death")
     CombatFX.numero_dano("+%d XP" % xp_valor, global_position + Vector2(0, -24), Color(0.65, 0.75, 1))
     var tw: Tween = create_tween()
+    # Ignora la pausa: si otro enemigo muerto sube de nivel y abre el modal de
+    # perks (que pausa el árbol), este tween termina igual y la sala se limpia.
+    tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
     tw.tween_property(sprite, "modulate:a", 0.0, 0.4)
     tw.tween_callback(func():
         muerto.emit(global_position)
