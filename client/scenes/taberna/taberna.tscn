@@ -1,0 +1,193 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scenes/taberna/taberna.gd" id="1_taberna"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="1_player"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tope"]
+size = Vector2(1600, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_lados"]
+size = Vector2(40, 900)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_barra"]
+size = Vector2(320, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tablon"]
+size = Vector2(140, 90)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_trigger"]
+size = Vector2(200, 130)
+
+[node name="Taberna" type="Node2D"]
+script = ExtResource("1_taberna")
+
+[node name="Floor" type="Polygon2D" parent="."]
+color = Color(0.16, 0.13, 0.1, 1)
+polygon = PackedVector2Array(-800, -450, 800, -450, 800, 450, -800, 450)
+
+[node name="Walls" type="StaticBody2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="WallTopV" type="Polygon2D" parent="Walls"]
+color = Color(0.26, 0.22, 0.18, 1)
+polygon = PackedVector2Array(-800, -450, 800, -450, 800, -410, -800, -410)
+
+[node name="WallBottomV" type="Polygon2D" parent="Walls"]
+color = Color(0.26, 0.22, 0.18, 1)
+polygon = PackedVector2Array(-800, 410, 800, 410, 800, 450, -800, 450)
+
+[node name="WallLeftV" type="Polygon2D" parent="Walls"]
+color = Color(0.26, 0.22, 0.18, 1)
+polygon = PackedVector2Array(-800, -450, -760, -450, -760, 450, -800, 450)
+
+[node name="WallRightV" type="Polygon2D" parent="Walls"]
+color = Color(0.26, 0.22, 0.18, 1)
+polygon = PackedVector2Array(760, -450, 800, -450, 800, 450, 760, 450)
+
+[node name="TopShape" type="CollisionShape2D" parent="Walls"]
+position = Vector2(0, -430)
+shape = SubResource("RectangleShape2D_tope")
+
+[node name="BottomShape" type="CollisionShape2D" parent="Walls"]
+position = Vector2(0, 430)
+shape = SubResource("RectangleShape2D_tope")
+
+[node name="LeftShape" type="CollisionShape2D" parent="Walls"]
+position = Vector2(-790, 0)
+shape = SubResource("RectangleShape2D_lados")
+
+[node name="RightShape" type="CollisionShape2D" parent="Walls"]
+position = Vector2(790, 0)
+shape = SubResource("RectangleShape2D_lados")
+
+[node name="Bar" type="StaticBody2D" parent="."]
+position = Vector2(0, 260)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Visual" type="Polygon2D" parent="Bar"]
+color = Color(0.36, 0.26, 0.16, 1)
+polygon = PackedVector2Array(-160, -20, 160, -20, 160, 20, -160, 20)
+
+[node name="Collision" type="CollisionShape2D" parent="Bar"]
+shape = SubResource("RectangleShape2D_barra")
+
+[node name="Board" type="StaticBody2D" parent="."]
+position = Vector2(480, -300)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Visual" type="Polygon2D" parent="Board"]
+color = Color(0.5, 0.38, 0.2, 1)
+polygon = PackedVector2Array(-70, -45, 70, -45, 70, 45, -70, 45)
+
+[node name="Collision" type="CollisionShape2D" parent="Board"]
+shape = SubResource("RectangleShape2D_tablon")
+
+[node name="BoardTrigger" type="Area2D" parent="."]
+position = Vector2(480, -300)
+collision_layer = 0
+collision_mask = 1
+
+[node name="Collision" type="CollisionShape2D" parent="BoardTrigger"]
+shape = SubResource("RectangleShape2D_trigger")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+
+[node name="PlayerSpawn" type="Marker2D" parent="."]
+position = Vector2(0, 380)
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="NameInput" type="LineEdit" parent="UI"]
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 220.0
+offset_bottom = 44.0
+text = "Jugador"
+placeholder_text = "Tu nombre"
+
+[node name="StatusLabel" type="Label" parent="UI"]
+offset_left = 240.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 44.0
+text = "Conectando..."
+
+[node name="PartyPanel" type="VBoxContainer" parent="UI"]
+offset_left = 900.0
+offset_top = 16.0
+offset_right = 1260.0
+offset_bottom = 380.0
+theme_override_constants/separation = 8
+
+[node name="PartyTitle" type="Label" parent="UI/PartyPanel"]
+text = "Party: ninguna"
+theme_override_font_sizes/font_size = 20
+
+[node name="Members" type="Label" parent="UI/PartyPanel"]
+text = ""
+
+[node name="CrearButton" type="Button" parent="UI/PartyPanel"]
+text = "Crear party"
+
+[node name="JoinInput" type="LineEdit" parent="UI/PartyPanel"]
+placeholder_text = "Código de party"
+
+[node name="UnirseButton" type="Button" parent="UI/PartyPanel"]
+text = "Unirse a party"
+
+[node name="SalirButton" type="Button" parent="UI/PartyPanel"]
+disabled = true
+text = "Salir de party"
+
+[node name="RefreshButton" type="Button" parent="UI/PartyPanel"]
+text = "Actualizar lista de parties"
+
+[node name="PartyList" type="VBoxContainer" parent="UI/PartyPanel"]
+
+[node name="BoardPanel" type="Control" parent="UI"]
+visible = false
+process_mode = 3
+
+[node name="Backdrop" type="ColorRect" parent="UI/BoardPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.7)
+
+[node name="Title" type="Label" parent="UI/BoardPanel"]
+offset_left = 340.0
+offset_top = 160.0
+offset_right = 940.0
+offset_bottom = 210.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 26
+text = "TABLÓN DE MAZMORRAS"
+
+[node name="List" type="VBoxContainer" parent="UI/BoardPanel"]
+offset_left = 340.0
+offset_top = 220.0
+offset_right = 940.0
+offset_bottom = 560.0
+theme_override_constants/separation = 10
+
+[node name="CloseButton" type="Button" parent="UI/BoardPanel"]
+offset_left = 340.0
+offset_top = 580.0
+offset_right = 940.0
+offset_bottom = 620.0
+text = "Cerrar tablón"
+
+[node name="HintLabel" type="Label" parent="UI"]
+offset_left = 340.0
+offset_top = 660.0
+offset_right = 940.0
+offset_bottom = 700.0
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
+text = ""

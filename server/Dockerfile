@@ -23,5 +23,6 @@ USER appuser
 
 EXPOSE 8000
 
-# En producción el comando lo define docker-compose; este es el por defecto.
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000"]
+# En producción el comando lo define docker-compose; este es el por defecto
+# (daphne sirve ASGI y los websockets del lobby).
+CMD ["sh", "-c", "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p 8000 config.asgi:application"]

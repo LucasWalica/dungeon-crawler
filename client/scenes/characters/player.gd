@@ -62,6 +62,13 @@ func _stats_item(id: String) -> float:
     return float(GameManager.stats_equipadas().get(id, 0))
 
 
+func _aplicar_crit(base: int) -> int:
+    """Aplica la probabilidad de crítico del equipo (daño x2)."""
+    if randf() * 100.0 < _stats_item("crit"):
+        return base * 2
+    return base
+
+
 func _recalcular_mods() -> void:
     """Reaplica vida máxima según perks y equipo tras ganarlos/cambiarlos."""
     var nuevo_maximo: int = 100 + 25 * _cuenta_perk("vida") + int(_stats_item("vida"))
@@ -184,7 +191,7 @@ func _on_attack_hit(body: Node2D) -> void:
         return
     _golpeados.append(body)
     if body.has_method("recibir_dano"):
-        var d: int = int(round(DANOS_GOLPE[_paso_combo] * (1.0 + 0.15 * _cuenta_perk("dano")) + _stats_item("dano")))
+        var d: int = _aplicar_crit(int(round(DANOS_GOLPE[_paso_combo] * (1.0 + 0.15 * _cuenta_perk("dano")) + _stats_item("dano"))))
         body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
         _conteo_combo += 1
@@ -199,7 +206,7 @@ func _empezar_giro() -> void:
     _golpeados_giro.clear()
     spin_hitbox.monitoring = true
     _giro_timer = DURACION_GIRO
-    _cooldown_giro = COOLDOWN_GIRO * pow(0.75, _cuenta_perk("giro_cd"))
+    _cooldown_giro = COOLDOWN_GIRO * pow(0.75, _cuenta_perk("giro_cd")) * (1.0 - _stats_item("giro_cd") / 100.0)
     velocity = Vector2.ZERO
     AudioManager.play_sfx("attack_swing")
     CombatFX.shake(0.3, 0.15)
@@ -221,7 +228,7 @@ func _on_spin_hit(body: Node2D) -> void:
         return
     _golpeados_giro.append(body)
     if body.has_method("recibir_dano"):
-        var d: int = int(round(DANO_GIRO * (1.0 + 0.15 * _cuenta_perk("dano")) + _stats_item("dano")))
+        var d: int = _aplicar_crit(int(round(DANO_GIRO * (1.0 + 0.15 * _cuenta_perk("dano")) + _stats_item("dano"))))
         body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
         _conteo_combo += 1

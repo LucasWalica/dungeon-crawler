@@ -201,9 +201,10 @@ text = "Bolsa: 0/12"
 [node name="EquipLabel" type="Label" parent="HUD"]
 offset_left = 20.0
 offset_top = 224.0
-offset_right = 320.0
-offset_bottom = 244.0
-text = "Arma: — — Escudo: —"
+offset_right = 660.0
+offset_bottom = 246.0
+autowrap_mode = 2
+text = "Equipo: 0/7 piezas"
 
 [node name="FragmentosLabel" type="Label" parent="HUD"]
 offset_left = 20.0

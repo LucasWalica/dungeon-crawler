@@ -6,7 +6,12 @@ extends RefCounted
 
 const BASES := {
     "espada": {"slot": "arma", "stats": {"dano": 5}},
-    "escudo": {"slot": "armadura", "stats": {"vida": 15}},
+    "escudo": {"slot": "escudo", "stats": {"vida": 10, "armadura": 3}},
+    "casco": {"slot": "casco", "stats": {"vida": 10, "armadura": 2}},
+    "pechera": {"slot": "pechera", "stats": {"vida": 20, "armadura": 5}},
+    "pantalones": {"slot": "pantalones", "stats": {"vida": 15, "armadura": 3}},
+    "botas": {"slot": "botas", "stats": {"velocidad": 5}},
+    "collar": {"slot": "collar", "stats": {"crit": 5}},
 }
 const PREFIJOS := {
     "filo": {"stats": {"dano": 8}, "nombre": "Filo"},
@@ -14,16 +19,23 @@ const PREFIJOS := {
     "veloz": {"stats": {"velocidad": 10}, "nombre": "Veloz"},
     "reflejos": {"stats": {"dash_cd": 15}, "nombre": "Reflejos"},
     "templado": {"stats": {"armadura": 10}, "nombre": "Templado"},
+    "cazador": {"stats": {"crit": 8}, "nombre": "Cazador"},
 }
 const SUFIJOS := {
     "del_titan": {"stats": {"dano": 12}, "nombre": "del Titán"},
     "del_barbaro": {"stats": {"vida": 25}, "nombre": "del Bárbaro"},
     "del_viento": {"stats": {"velocidad": 10}, "nombre": "del Viento"},
     "de_acero": {"stats": {"armadura": 10}, "nombre": "de Acero"},
+    "del_cazador": {"stats": {"crit": 12}, "nombre": "del Cazador"},
 }
 const NOMBRES_BASE := {
     "espada": "Espada",
     "escudo": "Escudo",
+    "casco": "Yelmo",
+    "pechera": "Coraza",
+    "pantalones": "Grebas",
+    "botas": "Botas",
+    "collar": "Collar",
 }
 
 static var _contador_uid: int = 0

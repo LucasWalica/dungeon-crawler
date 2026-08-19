@@ -32,17 +32,21 @@ var partida_actual: Dictionary = {}
 var loot_total: int = 0
 var run: Array[Dictionary] = []
 var sala_actual: int = 0
+var bioma: String = "cripta"
 var xp: int = 0
 var nivel: int = 1
 var perk_puntos: int = 0
 var perks: Array[String] = []
 var mochila: Array[Dictionary] = []
-var equipadas: Dictionary = {"arma": {}, "armadura": {}}
+var equipadas: Dictionary = {
+    "arma": {}, "escudo": {}, "casco": {}, "pechera": {}, "pantalones": {}, "botas": {}, "collar": {},
+}
 var fragmentos: int = 0
 
 
-func iniciar_run(seed_run: int) -> void:
-    """Arranca una nueva run con una semilla concreta (la manda el servidor)."""
+func iniciar_run(seed_run: int, biome: String = "cripta") -> void:
+    """Arranca una nueva run con una semilla y bioma concreto (del servidor)."""
+    bioma = biome
     partida_actual = {"seed": seed_run, "iniciada": true}
     loot_total = 0
     xp = 0
@@ -50,10 +54,12 @@ func iniciar_run(seed_run: int) -> void:
     perk_puntos = 0
     perks.clear()
     mochila.clear()
-    equipadas = {"arma": {}, "armadura": {}}
+    equipadas = {
+        "arma": {}, "escudo": {}, "casco": {}, "pechera": {}, "pantalones": {}, "botas": {}, "collar": {},
+    }
     fragmentos = 0
     var generador := RunGenerator.new()
-    generador.generar(seed_run)
+    generador.generar(seed_run, bioma)
     run = generador.salas
     sala_actual = 0
     run_iniciada.emit()
@@ -163,8 +169,8 @@ func extraer_todo() -> void:
 
 
 func stats_equipadas() -> Dictionary:
-    """Suma de stats de los objetos equipados (arma + armadura)."""
-    var total := {"dano": 0, "vida": 0, "velocidad": 0, "dash_cd": 0, "armadura": 0}
+    """Suma de stats de todos los objetos equipados (arma + 6 piezas de armadura)."""
+    var total := {"dano": 0, "vida": 0, "velocidad": 0, "dash_cd": 0, "giro_cd": 0, "armadura": 0, "crit": 0}
     for slot in equipadas:
         var item: Dictionary = equipadas[slot]
         if not item.is_empty():

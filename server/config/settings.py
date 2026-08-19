@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     # Terceros
     "rest_framework",
     "corsheaders",
+    "channels",
     # Propios
     "core",
 ]
@@ -70,6 +71,15 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+# Capa de canales: en memoria (un solo proceso). Para producción en varios
+# procesos habría que usar Redis (channels_redis) como capa compartida.
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
+    },
+}
 
 # Base de datos vía DATABASE_URL (postgres en Docker; sqlite por defecto en dev).
 DATABASES = {

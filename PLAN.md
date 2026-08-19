@@ -141,14 +141,11 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
 - **DoD**: un amigo juega 5 min y dice "esto tiene potencial". Si no, se itera aquí SIN avanzar.
 
 ### Fase 2 — Bucle de progresión single-player (~4 semanas)
-- **Estado 2026-08-19**: generador procedural de run con seed (14 salas, 60/25/15, élites y
-  tienda asegurados, boss final), salas que se generan según su configuración con enemigos
-  escalados por profundidad, puerta de salida, XP/nivel con HUD y perks (elegir 1 de 3 al
-  subir de nivel). Itemización básica: bases (espada/escudo) + prefijos/sufijos con rarezas
-  (común/raro/épico), drops por probabilidad por enemigo (el boss suelta épico), mochila
-  limitada (12) con UI (I), equipar por clic y extraer todo a fragmentos; los objetos
-  equipados suman stats al jugador (daño, vida, velocidad, cd dash, armadura). Pendiente:
-  clases, árbol de perks completo, reliquias, crafting (gastar fragmentos) y resumen de run.
+- **Estado 2026-08-19**: Fase 2 core completa (run procedural con seed/bioma, XP/nivel/perks,
+  itemización con 7 slots de equipo). Fase 3 arrancada: backend Django con Channels (WebSocket
+  en `/ws/lobby/`, parties en memoria, tablón de mazmorras, inicio broadcast a la party),
+  `NetworkManager` con WebSocket real, escena de taberna (party + tablón) y 3 biomas
+  (cripta/bosque/abismo) con paleta aplicada a las salas. Login pendiente (se testea sin él).
 - Generador procedural de grafo con seed: 12-16 salas, boss final garantizado, 1-2 miniboss,
   ratio 60/25/15, escalado por nivel de bioma.
 - Itemización bases+prefijos+sufijos, rarezas, drop instanciado, mochila limitada,

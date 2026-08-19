@@ -16,6 +16,9 @@ const ALTO_MUNDO: float = 900.0
 @onready var enemy_spawns: Node2D = $EnemySpawns
 @onready var archer_spawns: Node2D = $ArcherSpawns
 @onready var brute_spawns: Node2D = $BruteSpawns
+@onready var floor_poly: Polygon2D = $Floor
+@onready var walls: Node2D = $Walls
+@onready var pillars: Array = [$Pillar1, $Pillar2, $Pillar3, $Pillar4, $Pillar5, $Pillar6]
 @onready var hud_health: ProgressBar = $HUD/HealthBar
 @onready var hud_dash: ProgressBar = $HUD/DashBar
 @onready var hud_loot: Label = $HUD/LootLabel
@@ -51,6 +54,7 @@ func _ready() -> void:
     if GameManager.run.is_empty():
         GameManager.iniciar_run(12345)
     _config = GameManager.sala_config()
+    _aplicar_bioma()
 
     var cam: Camera2D = $Player/Camera
     cam.limit_left = -int(ANCHO_MUNDO / 2)
@@ -88,13 +92,14 @@ func _ready() -> void:
     _actualizar_hud_mochila()
     _actualizar_hud_equip()
     hud_fragmentos.text = "Fragmentos: %d" % GameManager.fragmentos
-
     if _config.tipo == "boss":
-        hud_room.text = "JEFE — Sala %d/%d" % [GameManager.sala_actual + 1, GameManager.run.size()]
-    else:
-        hud_room.text = "%s — Sala %d/%d" % [
-            _tipo_nombre(_config.tipo), GameManager.sala_actual + 1, GameManager.run.size()]
+        hud_room.text = "JEFE — %s — Sala %d/%d" % [
+            _bioma_nombre(), GameManager.sala_actual + 1, GameManager.run.size()]
     _armar_sala()
+
+
+func _bioma_nombre() -> String:
+    return RunGenerator.BIOMAS.get(GameManager.bioma, RunGenerator.BIOMAS["cripta"]).get("nombre", "Cripta")
 
 
 func _process(delta: float) -> void:
@@ -161,6 +166,19 @@ func _configurar_boss(boss: CharacterBody2D) -> void:
     boss.prob_drop_item = 1.0
     boss.drop_rareza = "epico"
     boss_label.show()
+
+
+func _aplicar_bioma() -> void:
+    """Pinta suelo, paredes y pilares según el bioma de la run."""
+    var paleta: Dictionary = RunGenerator.BIOMAS.get(GameManager.bioma, RunGenerator.BIOMAS["cripta"])
+    floor_poly.color = paleta.suelo
+    for pared in walls.get_children():
+        if pared is Polygon2D:
+            pared.color = paleta.pared
+    for pilar in pillars:
+        pilar.get_node("Visual").color = paleta.pilar
+    hud_room.text = "%s — %s — Sala %d/%d" % [
+        paleta.nombre, _tipo_nombre(_config.tipo), GameManager.sala_actual + 1, GameManager.run.size()]
 
 
 func _tipo_nombre(tipo: String) -> String:
@@ -292,6 +310,27 @@ func _actualizar_hud_mochila() -> void:
 
 
 func _actualizar_hud_equip() -> void:
-    var arma: String = GameManager.equipadas.get("arma", {}).get("nombre", "—")
-    var armadura: String = GameManager.equipadas.get("armadura", {}).get("nombre", "—")
-    hud_equip.text = "Arma: %s — Escudo: %s" % [arma, armadura]
+    var s: Dictionary = GameManager.stats_equipadas()
+    var piezas: int = 0
+    for slot in GameManager.equipadas:
+        if not GameManager.equipadas[slot].is_empty():
+            piezas += 1
+    var partes: Array[String] = []
+    if s.dano > 0:
+        partes.append("+%d daño" % s.dano)
+    if s.vida > 0:
+        partes.append("+%d vida" % s.vida)
+    if s.velocidad > 0:
+        partes.append("+%d%% vel." % s.velocidad)
+    if s.armadura > 0:
+        partes.append("-%d%% daño recibido" % s.armadura)
+    if s.dash_cd > 0:
+        partes.append("-%d%% cd dash" % s.dash_cd)
+    if s.giro_cd > 0:
+        partes.append("-%d%% cd giro" % s.giro_cd)
+    if s.crit > 0:
+        partes.append("+%d%% crítico" % s.crit)
+    if partes.is_empty():
+        hud_equip.text = "Equipo: %d/7 piezas — sin bonus" % piezas
+    else:
+        hud_equip.text = "Equipo: %d/7 piezas — %s" % [piezas, " | ".join(partes)]
