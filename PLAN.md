@@ -133,8 +133,11 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
 - Move 8-dir, dash con i-frames, ataque melee (hitbox + knockback), AI chase/attack,
   hit-stop, screenshake, daño flotante, muerte/respawn rápido.
 - Cámara + límites de arena.
-- **Estado 2026-08-19**: prototipo de combate completo y jugable (player con dash/ataque,
-  slime con AI, oleadas, HUD, oro, hit-stop/shake/daño flotante). Falta el playtest del amigo.
+- **Estado 2026-08-19**: prototipo de combate completo y jugable. Enemigos con sistema de
+  visión (radio+cono+LOS, patrulla, aggro, memoria, leash): slime (melee), arquero (rango con
+  telegrafo) y bruto (tanque con embestida). Jugador: 8-dir, dash con i-frames, combo de 3
+  golpes, skill de giro (attack2), contador de combo. Arena con pilares de cobertura, HUD,
+  oro con imán, corazones y SFX placeholder. Falta el playtest del amigo (DoD).
 - **DoD**: un amigo juega 5 min y dice "esto tiene potencial". Si no, se itera aquí SIN avanzar.
 
 ### Fase 2 — Bucle de progresión single-player (~4 semanas)

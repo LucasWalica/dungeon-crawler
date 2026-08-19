@@ -21,4 +21,14 @@ offset_right = 1280.0
 offset_bottom = 440.0
 horizontal_alignment = 1
 vertical_alignment = 1
-text = "Fase 0 — prototipo"
+text = "Fase 1 — prototipo de combate"
+
+[node name="HintLabel" type="Label" parent="."]
+offset_left = 0.0
+offset_top = 460.0
+offset_right = 1280.0
+offset_bottom = 500.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.7, 0.7, 0.8, 1)
+text = "Pulsa Enter para jugar"

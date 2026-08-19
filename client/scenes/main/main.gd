@@ -1,7 +1,7 @@
 extends Node2D
-## Escena principal del prototipo (Fase 0).
-## De momento solo arranca el juego, configura la ventana y muestra el título.
-## A partir de la Fase 1 esto será el menú principal real.
+## Pantalla de título (menú principal provisional, Fase 1).
+## Pulsa Enter o Espacio para entrar a la arena de combate.
 
-func _ready() -> void:
-    print("Brotherhood of the Vault — arrancando (Fase 0)")
+func _process(delta: float) -> void:
+    if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
+        SceneManager.cambiar_a("res://scenes/arena/arena.tscn")

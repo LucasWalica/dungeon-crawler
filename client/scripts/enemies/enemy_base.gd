@@ -48,11 +48,18 @@ var _muerto: bool = false
 @onready var sprite: Sprite2D = $Sprite
 @onready var health: Health = $Health
 @onready var alert_label: Label = $AlertLabel
+@onready var health_bar: ProgressBar = $HealthBar
 
 
 func _ready() -> void:
     add_to_group("enemies")
     health.murio.connect(_on_murio)
+    # La barra de vida solo se muestra tras recibir el primer golpe.
+    health.changed.connect(func(actual: int, maximo: int):
+        if actual < maximo:
+            health_bar.max_value = maximo
+            health_bar.value = actual
+            health_bar.show())
     home_pos = global_position
     facing = Vector2.RIGHT.rotated(randf_range(0.0, TAU))
     _preparar()
@@ -71,6 +78,9 @@ func _physics_process(delta: float) -> void:
     if _dolor_restante > 0.0:
         _procesar_dolor(delta)
         return
+
+    # El sprite mira hacia donde apunta facing (el ojo muestra la dirección).
+    sprite.rotation = facing.angle()
 
     var ve_jugador: bool = _detectar_jugador()
     match estado:

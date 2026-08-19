@@ -21,9 +21,22 @@ shape = SubResource("RectangleShape2D_cuerpo")
 scale = Vector2(1.7, 1.7)
 texture = ExtResource("1_tex")
 
+[node name="Eye" type="Polygon2D" parent="Sprite"]
+position = Vector2(0, -8)
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(-3, 2, 3, 2, 0, -5)
+
 [node name="Health" type="Node" parent="."]
 script = ExtResource("1_health")
 maximo = 60
+
+[node name="HealthBar" type="ProgressBar" parent="."]
+visible = false
+offset_left = -24.0
+offset_top = -52.0
+offset_right = 24.0
+offset_bottom = -46.0
+show_percentage = false
 
 [node name="AlertLabel" type="Label" parent="."]
 visible = false
