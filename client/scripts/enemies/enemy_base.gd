@@ -27,6 +27,7 @@ const PROB_CORAZON: float = 0.25
 @export var xp_valor: int = 10
 @export var prob_drop_item: float = 0.0
 @export var drop_rareza: String = "raro"
+@export var nombre_mostrado: String = "Enemigo"
 
 const DURACION_DOLOR: float = 0.2
 const TIEMPO_MEMORIA: float = 2.0
@@ -41,6 +42,8 @@ var jugador: CharacterBody2D
 var facing: Vector2 = Vector2.RIGHT
 var estado: String = "idle"
 var home_pos: Vector2 = Vector2.ZERO
+var buffs: Array[Dictionary] = []
+var _buff_label: Label
 var _cooldown_ataque: float = 0.0
 var _carga_restante: float = 0.0
 var _dolor_restante: float = 0.0
@@ -68,6 +71,13 @@ func _ready() -> void:
     home_pos = global_position
     facing = Vector2.RIGHT.rotated(randf_range(0.0, TAU))
     _preparar()
+    _buff_label = Label.new()
+    _buff_label.add_theme_font_size_override("font_size", 12)
+    _buff_label.custom_minimum_size = Vector2(90, 0)
+    _buff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _buff_label.position = Vector2(-45, -70)
+    _buff_label.z_index = 5
+    add_child(_buff_label)
 
 
 ## Hook opcional para que las subclases configuren sus stats.
@@ -78,6 +88,7 @@ func _preparar() -> void:
 func _physics_process(delta: float) -> void:
     if _muerto:
         return
+    _tick_buffs(delta)
     if _cooldown_ataque > 0.0:
         _cooldown_ataque -= delta
     if _dolor_restante > 0.0:
@@ -253,7 +264,7 @@ func _ejecutar_ataque() -> void:
 func recibir_dano(cantidad: int, desde: Vector2) -> void:
     if _muerto:
         return
-    if not health.recibir_dano(cantidad):
+    if not health.recibir_dano(int(round(cantidad * _mult_recibido()))):
         return
     _dolor_restante = DURACION_DOLOR
     _knockback = (global_position - desde).normalized() * FUERZA_KNOCKBACK
@@ -265,7 +276,12 @@ func recibir_dano(cantidad: int, desde: Vector2) -> void:
         _activar_persecucion()
     get_tree().create_timer(0.1).timeout.connect(func():
         if is_instance_valid(self):
-            sprite.modulate = Color.WHITE)
+            sprite.modulate = _tinte_restaurar())
+
+
+## Color al que vuelve el sprite tras el destello de daño (por defecto blanco).
+func _tinte_restaurar() -> Color:
+    return Color.WHITE
 
 
 func _procesar_dolor(delta: float) -> void:
@@ -273,6 +289,60 @@ func _procesar_dolor(delta: float) -> void:
     velocity = _knockback
     move_and_slide()
     _knockback = _knockback.move_toward(Vector2.ZERO, 700 * delta)
+
+
+# --- Buffs/estados ------------------------------------------------------------
+
+## Multiplicador de daño recibido (1.0 por defecto; los bosses lo reducen al bufarse).
+func _mult_recibido() -> float:
+    return 1.0
+
+
+func _aplicar_buff(id: String, nombre: String, duracion: float, color: Color) -> void:
+    for b in buffs:
+        if b.id == id:
+            b.tiempo = duracion
+            _refrescar_buff_label()
+            return
+    buffs.append({"id": id, "nombre": nombre, "tiempo": duracion, "tiempo_max": duracion, "color": color})
+    _refrescar_buff_label()
+
+
+func _tiene_buff(id: String) -> bool:
+    for b in buffs:
+        if b.id == id:
+            return true
+    return false
+
+
+func _tick_buffs(delta: float) -> void:
+    if buffs.is_empty():
+        return
+    for b in buffs:
+        b.tiempo -= delta
+    buffs = buffs.filter(func(b: Dictionary) -> bool: return b.tiempo > 0.0)
+    _refrescar_buff_label()
+
+
+func _refrescar_buff_label() -> void:
+    if not _buff_label:
+        return
+    if buffs.is_empty():
+        _buff_label.text = ""
+        return
+    var partes: Array[String] = []
+    for b in buffs:
+        partes.append(b.nombre)
+    _buff_label.text = " | ".join(partes)
+    _buff_label.add_theme_color_override("font_color", buffs[0].color)
+
+
+func buffs_resumen() -> Array[Dictionary]:
+    return buffs
+
+
+func nombre_entidad() -> String:
+    return nombre_mostrado
 
 
 func _on_murio() -> void:

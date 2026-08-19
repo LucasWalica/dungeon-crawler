@@ -55,6 +55,19 @@ const PERKS := {
     "dash_cd": {"nombre": "Reflejos", "descripcion": "-20% recarga de dash"},
     "giro_cd": {"nombre": "Maestría", "descripcion": "-25% recarga de giro"},
     "armadura": {"nombre": "Templanza", "descripcion": "-12% daño recibido"},
+    "crit": {"nombre": "Precisión", "descripcion": "+10% crítico"},
+    "regen": {"nombre": "Regeneración", "descripcion": "+1 PV/s"},
+    "vampiro": {"nombre": "Robavida", "descripcion": "+1 PV por golpe"},
+    "xp": {"nombre": "Sabio", "descripcion": "+25% XP ganada"},
+    "brutal": {"nombre": "Furia", "descripcion": "+25% daño del giro"},
+}
+
+## Perks con afinidad por clase: siempre sale al menos uno al subir de nivel.
+const PERKS_CLASE := {
+    "guerrero": ["dano", "vida", "brutal"],
+    "ladron": ["velocidad", "crit", "dash_cd"],
+    "mago": ["dano", "giro_cd", "xp"],
+    "clerigo": ["vida", "armadura", "regen"],
 }
 
 var partida_actual: Dictionary = {}
@@ -131,8 +144,9 @@ func anadir_loot(cantidad: int) -> void:
 
 
 func anadir_xp(cantidad: int) -> void:
-    """Suma XP y sube de nivel cuando toca, otorgando un punto de perk."""
-    xp += cantidad
+    """Suma XP (bonificada por el perk Sabio) y sube de nivel cuando toca."""
+    var mult: float = 1.0 + 0.25 * perk_cuenta("xp")
+    xp += int(round(cantidad * mult))
     var necesaria: int = xp_necesaria()
     while xp >= necesaria:
         xp -= necesaria
@@ -156,12 +170,22 @@ func perk_cuenta(id: String) -> int:
 
 
 func perks_disponibles() -> Array[String]:
-    """Tres perks aleatorios distintos para mostrar al subir de nivel."""
-    var pool: Array = PERKS.keys()
-    pool.shuffle()
+    """Tres perks para elegir al subir de nivel.
+    Garantiza al menos un perk afín a la clase y dos del catálogo general."""
+    var afinidad: Array = (PERKS_CLASE.get(clase, []) as Array).duplicate()
+    var general: Array = []
+    for id in PERKS.keys():
+        if not (id in afinidad):
+            general.append(id)
+    afinidad.shuffle()
+    general.shuffle()
     var res: Array[String] = []
-    for i in range(mini(3, pool.size())):
-        res.append(pool[i])
+    if not afinidad.is_empty():
+        res.append(afinidad[0])
+    for i in range(2):
+        if general.size() > i:
+            res.append(general[i])
+    res.shuffle()
     return res
 
 

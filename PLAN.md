@@ -146,7 +146,10 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
   en `/ws/lobby/`, parties en memoria, tablón de mazmorras, inicio broadcast a la party),
   `NetworkManager` con WebSocket real, escena de taberna (party + tablón), 3 biomas
   (cripta/bosque/abismo) con paleta, 4 clases jugables (guerrero/ladrón/mago/clérigo con stats
-  y color) y 3 bosses por bioma (lich/treant/forjador con fase 2 e invocación). Login pendiente
+  y color) y 3 bosses por bioma (lich/treant/forjador con fase 2 e invocación). Sistema de
+  perks ampliado (11 perks, afinidad por clase al subir de nivel), bosses con habilidades y
+  auto-buffs (furía, nova, regeneración, guardián, armadura fundida, lluvia de lava) y
+  paneles de estado del personaje (Tab) y del rival objetivo (auto-apuntado). Login pendiente
   (se testea sin él).
 - Generador procedural de grafo con seed: 12-16 salas, boss final garantizado, 1-2 miniboss,
   ratio 60/25/15, escalado por nivel de bioma.

@@ -35,7 +35,23 @@ func _probar_siguiente() -> void:
         boss._ejecutar_ataque()
     await get_tree().process_frame
     await get_tree().process_frame
-    print("Boss %s OK (dano=%d, alcance=%.0f)" % [patron, boss.dano, boss.rango_ataque])
+    # Forzamos una habilidad del patrón (auto-buff / hechizo de área).
+    boss._lanzar_habilidad()
+    await get_tree().process_frame
+    # Garantizamos también la habilidad de buff propia del patrón.
+    match patron:
+        "lich":
+            boss._habilidad_furia()
+        "treant":
+            boss._habilidad_regen()
+        "forjador":
+            boss._habilidad_armadura()
+    await get_tree().process_frame
+    var buffs: Array[String] = []
+    for b in boss.buffs_resumen():
+        buffs.append(b.nombre)
+    print("Boss %s OK (dano=%d, alcance=%.0f, buffs=[%s])" % [patron, boss.dano, boss.rango_ataque, ", ".join(buffs)])
+    assert(not buffs.is_empty(), "el boss debe haberse buffado con su habilidad (patron=%s)" % patron)
     boss.queue_free()
     dummy.queue_free()
     await get_tree().process_frame

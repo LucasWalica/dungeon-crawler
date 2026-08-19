@@ -16,6 +16,7 @@ func _ready() -> void:
     _registrar_teclas("attack2", [KEY_K])
     _registrar_teclas("interact", [KEY_E])
     _registrar_teclas("inventory", [KEY_I])
+    _registrar_teclas("status", [KEY_TAB])
     _registrar_teclas("pause", [KEY_ESCAPE])
 
 

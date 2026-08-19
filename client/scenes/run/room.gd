@@ -33,6 +33,13 @@ const ALTO_MUNDO: float = 900.0
 @onready var hud_mochila: Label = $HUD/MochilaLabel
 @onready var hud_equip: Label = $HUD/EquipLabel
 @onready var hud_fragmentos: Label = $HUD/FragmentosLabel
+@onready var target_name: Label = $HUD/TargetName
+@onready var target_hp: ProgressBar = $HUD/TargetHP
+@onready var target_buffs: Label = $HUD/TargetBuffs
+@onready var status_layer: CanvasLayer = $StatusLayer
+@onready var status_clase: Label = $StatusLayer/Panel/V/ClaseLine
+@onready var status_text: Label = $StatusLayer/Panel/V/StatusText
+@onready var status_perks: Label = $StatusLayer/Panel/V/PerksLine
 @onready var perk_layer: CanvasLayer = $PerkLayer
 @onready var perk_title: Label = $PerkLayer/Title
 @onready var perk_buttons: Array = [
@@ -72,6 +79,7 @@ func _ready() -> void:
         hud_dash.value = 100.0 if disponible else 0.0)
     player.combo_cambio.connect(func(conteo: int):
         hud_combo.text = "Combo: %d" % conteo if conteo >= 2 else "")
+    player.objetivo_cambio.connect(_on_objetivo_cambio)
     GameManager.loot_cambiado.connect(func(total: int):
         hud_loot.text = "Oro: %d" % total)
     GameManager.xp_cambio.connect(func(nv: int, x: int, nec: int):
@@ -107,10 +115,15 @@ func _process(delta: float) -> void:
     if Input.is_key_pressed(KEY_R) and not inv_layer.visible:
         GameManager.iniciar_run(randi())
         SceneManager.cambiar_a("res://scenes/run/room.tscn")
-    if Input.is_action_just_pressed("inventory") and not perk_layer.visible:
+    if Input.is_action_just_pressed("status") and not perk_layer.visible and not inv_layer.visible:
+        _toggle_estado()
+    if Input.is_action_just_pressed("inventory") and not perk_layer.visible and not status_layer.visible:
         _toggle_inventario()
     if Input.is_action_just_pressed("ui_cancel") and inv_layer.visible:
         _cerrar_inventario()
+    if Input.is_action_just_pressed("ui_cancel") and status_layer.visible:
+        status_layer.hide()
+    _actualizar_panel_objetivo(delta)
 
 
 func _armar_sala() -> void:
@@ -239,6 +252,77 @@ func _abrir_salida() -> void:
 func _on_player_hp(actual: int, maximo: int) -> void:
     hud_health.max_value = maximo
     hud_health.value = actual
+
+
+# --- Panel del rival objetivo -------------------------------------------------
+
+var _objetivo: Node2D
+var _t_refresco_objetivo: float = 0.0
+
+
+func _on_objetivo_cambio(nodo: Node2D) -> void:
+    _objetivo = nodo
+    if is_instance_valid(nodo):
+        target_name.text = nodo.nombre_entidad() if nodo.has_method("nombre_entidad") else "Enemigo"
+        if nodo.get("health"):
+            target_hp.max_value = nodo.health.maximo
+            target_hp.value = nodo.health.actual
+    _actualizar_panel_objetivo(0.0)
+
+
+func _actualizar_panel_objetivo(delta: float) -> void:
+    _t_refresco_objetivo -= delta
+    var visible: bool = is_instance_valid(_objetivo)
+    target_name.visible = visible
+    target_hp.visible = visible
+    target_buffs.visible = visible
+    if not visible:
+        return
+    if _t_refresco_objetivo > 0.0:
+        return
+    _t_refresco_objetivo = 0.1
+    if _objetivo.get("health"):
+        target_hp.max_value = _objetivo.health.maximo
+        target_hp.value = _objetivo.health.actual
+    var partes: Array[String] = []
+    if _objetivo.has_method("buffs_resumen"):
+        for b in _objetivo.buffs_resumen():
+            partes.append(b.nombre)
+    target_buffs.text = " | ".join(partes)
+
+
+# --- Panel del estado del personaje -------------------------------------------
+
+func _toggle_estado() -> void:
+    status_layer.visible = not status_layer.visible
+    if status_layer.visible:
+        _refrescar_estado()
+
+
+func _refrescar_estado() -> void:
+    var clase_info: Dictionary = GameManager.CLASES[GameManager.clase]
+    status_clase.text = "%s — Nivel %d" % [clase_info.nombre, GameManager.nivel]
+    status_clase.add_theme_color_override("font_color", clase_info.color)
+    var s: Dictionary = player.stats_resumen()
+    var lineas: Array[String] = [
+        "Vida: %d / %d" % [s.vida_actual, s.vida_max],
+        "Daño (golpe / giro): %d / %d" % [s.dano_golpe, s.dano_giro],
+        "Crítico: %.0f%%" % s.crit,
+        "Velocidad: %.0f" % s.velocidad,
+        "Reducción de daño: %.0f%%" % s.armadura,
+        "Recarga dash: %.2fs   Recarga giro: %.2fs" % [s.dash_cd, s.giro_cd],
+    ]
+    if s.regen > 0:
+        lineas.append("Regeneración: +%d PV/s" % s.regen)
+    if s.vampiro > 0:
+        lineas.append("Robavida: +%d PV por golpe" % s.vampiro)
+    lineas.append("XP ganada: x%.2f" % s.xp_mult)
+    status_text.text = "\n".join(lineas)
+    var partes: Array[String] = []
+    for id in GameManager.perks:
+        var p: Dictionary = GameManager.PERKS[id]
+        partes.append("%s (+%d)" % [p.nombre, GameManager.perk_cuenta(id)])
+    status_perks.text = "Perks: " + (", ".join(partes) if not partes.is_empty() else "ninguno")
 
 
 func _on_player_murio() -> void:

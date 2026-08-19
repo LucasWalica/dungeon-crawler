@@ -7,6 +7,7 @@ signal hp_cambio(actual: int, maximo: int)
 signal murio
 signal dash_cambio(disponible: bool)
 signal combo_cambio(conteo: int)
+signal objetivo_cambio(objetivo: Node2D)
 
 const VELOCIDAD: float = 240.0
 const VELOCIDAD_DASH: float = 760.0
@@ -31,6 +32,10 @@ const TIEMPO_COMBO: float = 2.5
 var facing: Vector2 = Vector2.DOWN
 var estado: String = "idle"
 var dash_disponible: bool = true
+var objetivo: Node2D
+var _marker: Label
+var _t_regen: float = 0.0
+var _t_objetivo: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
 var _golpeados: Array = []
 var _golpeados_giro: Array = []
@@ -52,6 +57,13 @@ func _ready() -> void:
     GameManager.perk_cambio.connect(_recalcular_mods)
     GameManager.equip_cambio.connect(_recalcular_mods)
     GameManager.clase_cambio.connect(_aplicar_clase)
+    _marker = Label.new()
+    _marker.text = "▼"
+    _marker.z_index = 20
+    _marker.add_theme_font_size_override("font_size", 18)
+    _marker.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+    _marker.visible = false
+    add_child(_marker)
     _aplicar_clase()
     _recalcular_mods()
 
@@ -75,11 +87,14 @@ func _stats_item(id: String) -> float:
 
 
 func _aplicar_crit(base: int) -> int:
-    """Aplica la probabilidad de crítico (clase + equipo): daño x2."""
-    var crit: float = _stats_item("crit") + float(_clase().get("crit", 0))
-    if randf() * 100.0 < crit:
+    """Aplica la probabilidad de crítico (clase + perks + equipo): daño x2."""
+    if randf() * 100.0 < _probabilidad_crit():
         return base * 2
     return base
+
+
+func _probabilidad_crit() -> float:
+    return _stats_item("crit") + float(_clase().get("crit", 0)) + 10.0 * _cuenta_perk("crit")
 
 
 func _recalcular_mods() -> void:
@@ -100,6 +115,13 @@ func _physics_process(delta: float) -> void:
             combo_cambio.emit(0)
     if _cooldown_giro > 0.0:
         _cooldown_giro -= delta
+
+    _tick_regen(delta)
+    _t_objetivo -= delta
+    if _t_objetivo <= 0.0:
+        _t_objetivo = 0.1
+        _actualizar_objetivo()
+    _actualizar_marcador()
 
     match estado:
         "idle":
@@ -207,6 +229,7 @@ func _on_attack_hit(body: Node2D) -> void:
         var d: int = _aplicar_crit(int(round(DANOS_GOLPE[_paso_combo] * (1.0 + 0.15 * _cuenta_perk("dano") + _clase().get("dano", 0) / 100.0) + _stats_item("dano"))))
         body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
+        _curar_por_golpe()
         _conteo_combo += 1
         _combo_timer = TIEMPO_COMBO
         combo_cambio.emit(_conteo_combo)
@@ -241,9 +264,10 @@ func _on_spin_hit(body: Node2D) -> void:
         return
     _golpeados_giro.append(body)
     if body.has_method("recibir_dano"):
-        var d: int = _aplicar_crit(int(round(DANO_GIRO * (1.0 + 0.15 * _cuenta_perk("dano") + _clase().get("dano", 0) / 100.0) + _stats_item("dano"))))
+        var d: int = _aplicar_crit(_dano_giro())
         body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
+        _curar_por_golpe()
         _conteo_combo += 1
         _combo_timer = TIEMPO_COMBO
         combo_cambio.emit(_conteo_combo)
@@ -294,3 +318,83 @@ func _on_murio() -> void:
     set_collision_layer(0)
     set_collision_mask(0)
     murio.emit()
+
+
+# --- Perks de sostenibilidad -------------------------------------------------
+
+func _tick_regen(delta: float) -> void:
+    var pv_por_segundo: float = float(_cuenta_perk("regen"))
+    if pv_por_segundo <= 0.0 or estado in ["muerto"]:
+        return
+    _t_regen += delta * pv_por_segundo
+    if _t_regen >= 1.0:
+        var cantidad: int = int(_t_regen)
+        _t_regen -= cantidad
+        health.curar(cantidad)
+        hp_cambio.emit(health.actual, health.maximo)
+
+
+func _curar_por_golpe() -> void:
+    if _cuenta_perk("vampiro") > 0:
+        health.curar(_cuenta_perk("vampiro"))
+        hp_cambio.emit(health.actual, health.maximo)
+
+
+func _dano_giro() -> int:
+    var base: int = int(round(DANO_GIRO * (1.0 + 0.25 * _cuenta_perk("brutal"))))
+    return int(round(base * (1.0 + 0.15 * _cuenta_perk("dano") + _clase().get("dano", 0) / 100.0) + _stats_item("dano")))
+
+
+# --- Objetivo (rival apuntado) ------------------------------------------------
+
+func _actualizar_objetivo() -> void:
+    var mejor: Node2D = null
+    var mejor_puntuacion: float = INF
+    for enemigo in get_tree().get_nodes_in_group("enemies"):
+        if not is_instance_valid(enemigo):
+            continue
+        if enemigo.get("health") and enemigo.health.actual <= 0:
+            continue
+        var dir: Vector2 = enemigo.global_position - global_position
+        var dist: float = dir.length()
+        if dist > 620.0 or dist < 1.0:
+            continue
+        var angulo: float = abs(facing.angle_to(dir.normalized()))
+        if angulo > deg_to_rad(70.0):
+            continue
+        var puntuacion: float = angulo + dist / 620.0 * 0.4
+        if puntuacion < mejor_puntuacion:
+            mejor_puntuacion = puntuacion
+            mejor = enemigo
+    if objetivo != mejor:
+        objetivo = mejor
+        objetivo_cambio.emit(objetivo)
+
+
+func _actualizar_marcador() -> void:
+    if not _marker:
+        return
+    var visible: bool = is_instance_valid(objetivo)
+    _marker.visible = visible
+    if visible:
+        _marker.global_position = objetivo.global_position + Vector2(0, -54)
+
+
+# --- Resumen de estado (para el panel del personaje) --------------------------
+
+func stats_resumen() -> Dictionary:
+    var cuenta_armadura: int = _cuenta_perk("armadura")
+    return {
+        "vida_max": health.maximo,
+        "vida_actual": health.actual,
+        "dano_golpe": int(round(DANOS_GOLPE[0] * (1.0 + 0.15 * _cuenta_perk("dano") + _clase().get("dano", 0) / 100.0) + _stats_item("dano"))),
+        "dano_giro": _dano_giro(),
+        "velocidad": VELOCIDAD * (1.0 + 0.12 * _cuenta_perk("velocidad") + _clase().get("velocidad", 0) / 100.0 + _stats_item("velocidad") / 100.0),
+        "crit": _probabilidad_crit(),
+        "armadura": _stats_item("armadura") + float(_clase().get("armadura", 0)) + round((1.0 - pow(0.88, cuenta_armadura)) * 100.0),
+        "dash_cd": COOLDOWN_DASH * pow(0.8, _cuenta_perk("dash_cd")) * (1.0 - _stats_item("dash_cd") / 100.0),
+        "giro_cd": COOLDOWN_GIRO * pow(0.75, _cuenta_perk("giro_cd")) * (1.0 - _stats_item("giro_cd") / 100.0),
+        "regen": _cuenta_perk("regen"),
+        "vampiro": _cuenta_perk("vampiro"),
+        "xp_mult": 1.0 + 0.25 * _cuenta_perk("xp"),
+    }
