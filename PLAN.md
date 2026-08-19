@@ -144,8 +144,11 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
 - **Estado 2026-08-19**: generador procedural de run con seed (14 salas, 60/25/15, élites y
   tienda asegurados, boss final), salas que se generan según su configuración con enemigos
   escalados por profundidad, puerta de salida, XP/nivel con HUD y perks (elegir 1 de 3 al
-  subir de nivel). Pendiente: itemización, clases, árbol de perks completo, reliquias,
-  crafting y resumen de run.
+  subir de nivel). Itemización básica: bases (espada/escudo) + prefijos/sufijos con rarezas
+  (común/raro/épico), drops por probabilidad por enemigo (el boss suelta épico), mochila
+  limitada (12) con UI (I), equipar por clic y extraer todo a fragmentos; los objetos
+  equipados suman stats al jugador (daño, vida, velocidad, cd dash, armadura). Pendiente:
+  clases, árbol de perks completo, reliquias, crafting (gastar fragmentos) y resumen de run.
 - Generador procedural de grafo con seed: 12-16 salas, boss final garantizado, 1-2 miniboss,
   ratio 60/25/15, escalado por nivel de bioma.
 - Itemización bases+prefijos+sufijos, rarezas, drop instanciado, mochila limitada,
