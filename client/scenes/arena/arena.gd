@@ -1,9 +1,9 @@
 extends Node2D
 ## Sala-arena del prototipo (Fase 1).
-## Genera oleadas de slimes y gestiona el respawn del jugador.
+## Los slimes están repartidos por la sala y solo atacan cuando detectan
+## al jugador (sistema de visión). Pulsa R para rearmar la sala.
 
 const SlimeScene: PackedScene = preload("res://scenes/enemies/slime.tscn")
-const OLEADAS: Array[int] = [3, 4, 6, 8]
 const ANCHO_MUNDO: float = 1600.0
 const ALTO_MUNDO: float = 900.0
 
@@ -14,10 +14,9 @@ const ALTO_MUNDO: float = 900.0
 @onready var hud_health: ProgressBar = $HUD/HealthBar
 @onready var hud_dash: ProgressBar = $HUD/DashBar
 @onready var hud_loot: Label = $HUD/LootLabel
-@onready var hud_wave: Label = $HUD/WaveLabel
+@onready var hud_enemy: Label = $HUD/EnemyLabel
 
-var oleada: int = 0
-var vivos: int = 0
+var restantes: int = 0
 
 
 func _ready() -> void:
@@ -37,36 +36,38 @@ func _ready() -> void:
     GameManager.loot_cambiado.connect(func(total: int):
         hud_loot.text = "Oro: %d" % total)
 
-    _empezar_oleada()
+    _armar_sala()
+
+
+func _process(delta: float) -> void:
+    if Input.is_key_pressed(KEY_R):
+        _armar_sala()
+
+
+func _armar_sala() -> void:
+    for e in enemies.get_children():
+        e.queue_free()
+    restantes = enemy_spawns.get_child_count()
+    hud_enemy.text = "Enemigos: %d" % restantes
+    for i in range(restantes):
+        var slime: CharacterBody2D = SlimeScene.instantiate()
+        var marker: Marker2D = enemy_spawns.get_child(i)
+        slime.global_position = marker.global_position
+        slime.jugador = player
+        slime.muerto.connect(_on_enemigo_muerto)
+        enemies.add_child(slime)
+
+
+func _on_enemigo_muerto(posicion: Vector2) -> void:
+    restantes -= 1
+    hud_enemy.text = "Enemigos: %d" % maxi(restantes, 0)
+    if restantes <= 0:
+        CombatFX.numero_dano("SALA DESPEJADA", player.global_position, Color(0.5, 1, 0.5))
 
 
 func _on_player_hp(actual: int, maximo: int) -> void:
     hud_health.max_value = maximo
     hud_health.value = actual
-
-
-func _empezar_oleada() -> void:
-    oleada += 1
-    hud_wave.text = "Oleada: %d" % oleada
-    var cantidad: int = OLEADAS[mini(oleada - 1, OLEADAS.size() - 1)]
-    for i in range(cantidad):
-        _espawnear_slime(i)
-    vivos = cantidad
-
-
-func _espawnear_slime(indice: int) -> void:
-    var slime: CharacterBody2D = SlimeScene.instantiate()
-    var marker: Marker2D = enemy_spawns.get_child(indice % enemy_spawns.get_child_count())
-    slime.global_position = marker.global_position
-    slime.jugador = player
-    slime.muerto.connect(_on_enemigo_muerto)
-    enemies.add_child(slime)
-
-
-func _on_enemigo_muerto(posicion: Vector2) -> void:
-    vivos -= 1
-    if vivos <= 0:
-        get_tree().create_timer(1.2).timeout.connect(_empezar_oleada)
 
 
 func _on_player_murio() -> void:

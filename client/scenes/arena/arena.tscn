@@ -110,9 +110,9 @@ offset_right = 320.0
 offset_bottom = 86.0
 text = "Oro: 0"
 
-[node name="WaveLabel" type="Label" parent="HUD"]
+[node name="EnemyLabel" type="Label" parent="HUD"]
 offset_left = 20.0
 offset_top = 88.0
 offset_right = 320.0
 offset_bottom = 108.0
-text = "Oleada: 1"
+text = "Enemigos: 8"
