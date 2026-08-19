@@ -471,7 +471,7 @@ func _respawn_jugador() -> void:
 # --- Perks / inventario -------------------------------------------------------
 
 func _on_perk_disponible() -> void:
-    if GameManager.perk_puntos > 0 and not perk_layer.visible:
+    if GameManager.perk_puntos > 0 and not perk_layer.visible and not inv_layer.visible and not status_layer.visible:
         _abrir_perks()
 
 
@@ -484,12 +484,21 @@ func _abrir_perks() -> void:
 
 
 func _refrescar_opciones() -> void:
+    var n: int = mini(_opciones.size(), perk_buttons.size())
     for i in range(perk_buttons.size()):
-        var info: Dictionary = GameManager.PERKS[_opciones[i]]
-        perk_buttons[i].text = "%s\n%s" % [info.nombre, info.descripcion]
+        if i < n:
+            var info: Dictionary = GameManager.PERKS.get(_opciones[i], {})
+            perk_buttons[i].text = "%s\n%s" % [info.get("nombre", "?"), info.get("descripcion", "")]
+            perk_buttons[i].disabled = false
+            perk_buttons[i].visible = true
+        else:
+            perk_buttons[i].visible = false
+            perk_buttons[i].disabled = true
 
 
 func _seleccionar_perk(indice: int) -> void:
+    if indice < 0 or indice >= _opciones.size():
+        return
     GameManager.ganar_perk(_opciones[indice])
     if GameManager.perk_puntos > 0:
         _opciones = GameManager.perks_disponibles()

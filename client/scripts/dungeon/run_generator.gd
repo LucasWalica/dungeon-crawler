@@ -194,20 +194,32 @@ func _composicion(tipo: String, profundidad: int, rng: RandomNumberGenerator, bi
         "start":
             pass
         "combat":
-            var n: int = clampi(2 + profundidad / 2, 3, 8)
-            lista.append({"tipo": "slime", "cantidad": maxi(n / 2, 1)})
+            # Salas bien pobladas: 4 enemigos en las primeras y hasta ~9 en las
+            # profundas, mezclando cuerpo a cuerpo, arqueros y un bruto.
+            var total: int = clampi(4 + profundidad / 2, 4, 9)
+            var slimes: int = total
+            var archers: int = 0
+            var brutos: int = 0
             if profundidad >= 2:
-                lista.append({"tipo": "archer", "cantidad": maxi(n / 3, 1)})
+                archers = clampi(int(total / 3.0), 1, 3)
+                slimes = maxi(total - archers, 1)
             var prob_bruto: float = 0.5 if bioma == "cripta" else 0.35
             if profundidad >= 4 and rng.randf() < prob_bruto:
-                lista.append({"tipo": "brute", "cantidad": 1})
+                brutos = 1
+                slimes = maxi(slimes - 1, 1)
+            lista.append({"tipo": "slime", "cantidad": slimes})
+            if archers > 0:
+                lista.append({"tipo": "archer", "cantidad": archers})
+            if brutos > 0:
+                lista.append({"tipo": "brute", "cantidad": brutos})
         "elite":
             lista.append({"tipo": "brute", "cantidad": 2})
             lista.append({"tipo": "archer", "cantidad": 2})
-        "treasure":
-            lista.append({"tipo": "slime", "cantidad": 1})
-        "event":
             lista.append({"tipo": "slime", "cantidad": 2})
+        "treasure":
+            lista.append({"tipo": "slime", "cantidad": 2})
+        "event":
+            lista.append({"tipo": "slime", "cantidad": 3})
         "shop":
             lista.append({"tipo": "slime", "cantidad": 1})
         "boss":
