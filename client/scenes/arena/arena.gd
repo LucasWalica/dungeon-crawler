@@ -1,9 +1,11 @@
 extends Node2D
 ## Sala-arena del prototipo (Fase 1).
-## Los slimes están repartidos por la sala y solo atacan cuando detectan
-## al jugador (sistema de visión). Pulsa R para rearmar la sala.
+## Los enemigos (slimes y arqueros) están repartidos por la sala y solo
+## atacan cuando detectan al jugador (sistema de visión). Pulsa R para
+## rearmar la sala.
 
 const SlimeScene: PackedScene = preload("res://scenes/enemies/slime.tscn")
+const ArcherScene: PackedScene = preload("res://scenes/enemies/archer.tscn")
 const ANCHO_MUNDO: float = 1600.0
 const ALTO_MUNDO: float = 900.0
 
@@ -11,6 +13,7 @@ const ALTO_MUNDO: float = 900.0
 @onready var enemies: Node2D = $Enemies
 @onready var player_spawn: Marker2D = $PlayerSpawn
 @onready var enemy_spawns: Node2D = $EnemySpawns
+@onready var archer_spawns: Node2D = $ArcherSpawns
 @onready var hud_health: ProgressBar = $HUD/HealthBar
 @onready var hud_dash: ProgressBar = $HUD/DashBar
 @onready var hud_loot: Label = $HUD/LootLabel
@@ -47,15 +50,20 @@ func _process(delta: float) -> void:
 func _armar_sala() -> void:
     for e in enemies.get_children():
         e.queue_free()
-    restantes = enemy_spawns.get_child_count()
+    restantes = enemy_spawns.get_child_count() + archer_spawns.get_child_count()
     hud_enemy.text = "Enemigos: %d" % restantes
-    for i in range(restantes):
-        var slime: CharacterBody2D = SlimeScene.instantiate()
-        var marker: Marker2D = enemy_spawns.get_child(i)
-        slime.global_position = marker.global_position
-        slime.jugador = player
-        slime.muerto.connect(_on_enemigo_muerto)
-        enemies.add_child(slime)
+    for i in range(enemy_spawns.get_child_count()):
+        _espawnear(SlimeScene, enemy_spawns.get_child(i))
+    for i in range(archer_spawns.get_child_count()):
+        _espawnear(ArcherScene, archer_spawns.get_child(i))
+
+
+func _espawnear(escena: PackedScene, marker: Marker2D) -> void:
+    var enemigo: CharacterBody2D = escena.instantiate()
+    enemigo.global_position = marker.global_position
+    enemigo.jugador = player
+    enemigo.muerto.connect(_on_enemigo_muerto)
+    enemies.add_child(enemigo)
 
 
 func _on_enemigo_muerto(posicion: Vector2) -> void:

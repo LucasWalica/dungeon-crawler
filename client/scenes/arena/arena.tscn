@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scenes/arena/arena.gd" id="1_arena"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="1_player_scene"]
 [ext_resource type="PackedScene" path="res://scenes/arena/pillar.tscn" id="1_pillar"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/archer.tscn" id="1_archer"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tope"]
 size = Vector2(1600, 40)
@@ -103,6 +104,20 @@ position = Vector2(-350, 80)
 
 [node name="Spawn8" type="Marker2D" parent="EnemySpawns"]
 position = Vector2(350, 80)
+
+[node name="ArcherSpawns" type="Node2D" parent="."]
+
+[node name="ASpawn1" type="Marker2D" parent="ArcherSpawns"]
+position = Vector2(-560, -320)
+
+[node name="ASpawn2" type="Marker2D" parent="ArcherSpawns"]
+position = Vector2(560, -320)
+
+[node name="ASpawn3" type="Marker2D" parent="ArcherSpawns"]
+position = Vector2(-560, 320)
+
+[node name="ASpawn4" type="Marker2D" parent="ArcherSpawns"]
+position = Vector2(560, 320)
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

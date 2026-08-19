@@ -1,7 +1,7 @@
 extends CharacterBody2D
 ## Control del personaje del jugador (prototipo Fase 1).
-## Movimiento 8 direcciones, dash con i-frames, ataque melee frontal,
-## knockback y estados de dolor/muerte.
+## Movimiento 8 direcciones, dash con i-frames, combo de ataque de 3 golpes
+## (el tercero pega más fuerte), knockback y estados de dolor/muerte.
 
 signal hp_cambio(actual: int, maximo: int)
 signal murio
@@ -11,10 +11,12 @@ const VELOCIDAD: float = 240.0
 const VELOCIDAD_DASH: float = 760.0
 const DURACION_DASH: float = 0.18
 const COOLDOWN_DASH: float = 1.1
-const DURACION_ATAQUE: float = 0.25
 const DURACION_DOLOR: float = 0.25
 const I_FRAMES_TRAS_DANO: float = 0.6
-const DANO_ATAQUE: int = 12
+const VENTANA_COMBO: float = 0.25
+const DANOS_GOLPE: Array[int] = [12, 12, 18]
+const VELOCIDADES_GOLPE: Array[float] = [140.0, 180.0, 240.0]
+const DURACIONES_GOLPE: Array[float] = [0.22, 0.24, 0.3]
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var hitbox_ataque: Area2D = $AttackHitbox
@@ -25,6 +27,9 @@ var estado: String = "idle"
 var dash_disponible: bool = true
 var _knockback: Vector2 = Vector2.ZERO
 var _golpeados: Array = []
+var _paso_combo: int = 0
+var _ataque_timer: float = 0.0
+var _ventana_combo: float = 0.0
 
 
 func _ready() -> void:
@@ -50,6 +55,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _procesar_idle(delta: float) -> void:
+    if _ventana_combo > 0.0:
+        _ventana_combo -= delta
+        if _ventana_combo <= 0.0:
+            _paso_combo = 0
+
     var dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
     if dir != Vector2.ZERO:
         facing = dir
@@ -59,6 +69,10 @@ func _procesar_idle(delta: float) -> void:
     if Input.is_action_just_pressed("dash") and dash_disponible:
         _empezar_dash()
     elif Input.is_action_just_pressed("attack1"):
+        if _ventana_combo > 0.0 and _paso_combo < 2:
+            _paso_combo += 1
+        else:
+            _paso_combo = 0
         _empezar_ataque()
 
 
@@ -94,17 +108,28 @@ func _empezar_ataque() -> void:
     _golpeados.clear()
     hitbox_ataque.monitoring = true
     hitbox_ataque.position = facing * 26
-    velocity = facing * 140
-    CombatFX.hit_stop(0.05)
-    get_tree().create_timer(DURACION_ATAQUE).timeout.connect(func():
-        hitbox_ataque.monitoring = false
-        hitbox_ataque.position = Vector2.ZERO
-        if estado == "ataque":
-            estado = "idle")
+    hitbox_ataque.scale = Vector2(1.5, 1.5) if _paso_combo == 2 else Vector2.ONE
+    _ataque_timer = DURACIONES_GOLPE[_paso_combo]
+    velocity = facing * VELOCIDADES_GOLPE[_paso_combo]
+    _ventana_combo = 0.0
+    CombatFX.hit_stop(0.05 if _paso_combo < 2 else 0.08)
+    var tw: Tween = create_tween()
+    tw.tween_property(sprite, "scale", Vector2(1.2, 0.8), 0.06)
+    tw.tween_property(sprite, "scale", Vector2.ONE, 0.12)
 
 
 func _procesar_ataque(delta: float) -> void:
+    _ataque_timer -= delta
     move_and_slide()
+    if _ataque_timer <= 0.0:
+        hitbox_ataque.monitoring = false
+        hitbox_ataque.position = Vector2.ZERO
+        hitbox_ataque.scale = Vector2.ONE
+        # Tras el tercer golpe el combo se cierra.
+        _ventana_combo = VENTANA_COMBO if _paso_combo < 2 else 0.0
+        if _paso_combo == 2:
+            _paso_combo = 0
+        estado = "idle"
 
 
 func _on_attack_hit(body: Node2D) -> void:
@@ -112,7 +137,7 @@ func _on_attack_hit(body: Node2D) -> void:
         return
     _golpeados.append(body)
     if body.has_method("recibir_dano"):
-        body.recibir_dano(DANO_ATAQUE, global_position)
+        body.recibir_dano(DANOS_GOLPE[_paso_combo], global_position)
 
 
 func tomar_dano(cantidad: int, desde: Vector2) -> void:
@@ -122,6 +147,10 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     if not health.recibir_dano(cantidad):
         return
     estado = "dolor"
+    hitbox_ataque.monitoring = false
+    hitbox_ataque.position = Vector2.ZERO
+    hitbox_ataque.scale = Vector2.ONE
+    _paso_combo = 0
     _knockback = (global_position - desde).normalized() * 320
     health.establecer_invulnerable(true)
     sprite.modulate = Color(2, 0.5, 0.5)
