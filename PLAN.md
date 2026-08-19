@@ -89,6 +89,12 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
 ## 6. Generación procedural de mazmorras
 
 - Grafo de nodos: inicio → N intermedias → boss (RNG determinista en el servidor).
+- **Implementación actual (2026-08-19)**: mazmorra **persistente e interconectada** en una
+  única escena sobre cuadrícula 5×5 (`RunGenerator`, `ROOM_SIZE=900`). Puertas abiertas
+  entre salas vecinas (sin bloqueo por combate), **exploración con niebla**, **cofres**
+  (E), **minimapa**, salas por tipo (inicio/combate/élite/tienda/tesoro/evento/jefe),
+  jefe en la sala más lejana (BFS). Al matar al jefe → "RUN COMPLETA" pero se puede
+  seguir explorando. R reinicia la run.
 - **Multi-bioma**: cada sala de la run se asigna a un bioma (hielo, selvático, ruinas
   abandonadas, castillo) de forma procedural con el seed. La dificultad la marca la
   **profundidad** de la sala (posición en el grafo), no el bioma.
@@ -149,7 +155,9 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
   y color) y 3 bosses por bioma (lich/treant/forjador con fase 2 e invocación). Sistema de
   perks ampliado (11 perks, afinidad por clase al subir de nivel), bosses con habilidades y
   auto-buffs (furía, nova, regeneración, guardián, armadura fundida, lluvia de lava) y
-  paneles de estado del personaje (Tab) y del rival objetivo (auto-apuntado). Login pendiente
+  paneles de estado del personaje (Tab) y del rival objetivo (auto-apuntado). Mapa
+  rediseñado a mazmorra interconectada persistente (exploración con niebla, cofres,
+  minimapa, pasajes abiertos, jefe = run completa sin fin de run). Login pendiente
   (se testea sin él).
 - Generador procedural de grafo con seed: 12-16 salas, boss final garantizado, 1-2 miniboss,
   ratio 60/25/15, escalado por nivel de bioma.

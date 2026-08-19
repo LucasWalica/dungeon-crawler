@@ -1,132 +1,29 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scenes/run/room.gd" id="1_room"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="1_player_scene"]
-[ext_resource type="PackedScene" path="res://scenes/arena/pillar.tscn" id="1_pillar"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/archer.tscn" id="1_archer"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/brute.tscn" id="1_brute"]
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_tope"]
-size = Vector2(1600, 40)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_lados"]
-size = Vector2(40, 900)
+[ext_resource type="Script" path="res://scenes/run/minimap.gd" id="1_minimap"]
 
 [node name="Room" type="Node2D"]
 script = ExtResource("1_room")
 
-[node name="Floor" type="Polygon2D" parent="."]
-color = Color(0.16, 0.16, 0.2, 1)
-polygon = PackedVector2Array(-800, -450, 800, -450, 800, 450, -800, 450)
+[node name="Floors" type="Node2D" parent="."]
 
-[node name="Walls" type="StaticBody2D" parent="."]
-collision_layer = 4
-collision_mask = 0
+[node name="Covers" type="Node2D" parent="."]
 
-[node name="WallTopV" type="Polygon2D" parent="Walls"]
-color = Color(0.24, 0.24, 0.29, 1)
-polygon = PackedVector2Array(-800, -450, 800, -450, 800, -410, -800, -410)
+[node name="Walls" type="Node2D" parent="."]
 
-[node name="WallBottomV" type="Polygon2D" parent="Walls"]
-color = Color(0.24, 0.24, 0.29, 1)
-polygon = PackedVector2Array(-800, 410, 800, 410, 800, 450, -800, 450)
+[node name="Pillars" type="Node2D" parent="."]
 
-[node name="WallLeftV" type="Polygon2D" parent="Walls"]
-color = Color(0.24, 0.24, 0.29, 1)
-polygon = PackedVector2Array(-800, -450, -760, -450, -760, 450, -800, 450)
+[node name="Props" type="Node2D" parent="."]
 
-[node name="WallRightV" type="Polygon2D" parent="Walls"]
-color = Color(0.24, 0.24, 0.29, 1)
-polygon = PackedVector2Array(760, -450, 800, -450, 800, 450, 760, 450)
-
-[node name="TopShape" type="CollisionShape2D" parent="Walls"]
-position = Vector2(0, -430)
-shape = SubResource("RectangleShape2D_tope")
-
-[node name="BottomShape" type="CollisionShape2D" parent="Walls"]
-position = Vector2(0, 430)
-shape = SubResource("RectangleShape2D_tope")
-
-[node name="LeftShape" type="CollisionShape2D" parent="Walls"]
-position = Vector2(-790, 0)
-shape = SubResource("RectangleShape2D_lados")
-
-[node name="RightShape" type="CollisionShape2D" parent="Walls"]
-position = Vector2(790, 0)
-shape = SubResource("RectangleShape2D_lados")
-
-[node name="Player" parent="." instance=ExtResource("1_player_scene")]
-
-[node name="Pillar1" parent="." instance=ExtResource("1_pillar")]
-position = Vector2(-280, -180)
-
-[node name="Pillar2" parent="." instance=ExtResource("1_pillar")]
-position = Vector2(-140, 220)
-
-[node name="Pillar3" parent="." instance=ExtResource("1_pillar")]
-position = Vector2(140, -220)
-
-[node name="Pillar4" parent="." instance=ExtResource("1_pillar")]
-position = Vector2(280, 180)
-
-[node name="Pillar5" parent="." instance=ExtResource("1_pillar")]
-position = Vector2(-280, 40)
-
-[node name="Pillar6" parent="." instance=ExtResource("1_pillar")]
-position = Vector2(280, -40)
-
-[node name="PlayerSpawn" type="Marker2D" parent="."]
-position = Vector2(0, 150)
+[node name="Chests" type="Node2D" parent="."]
 
 [node name="Enemies" type="Node2D" parent="."]
 
-[node name="EnemySpawns" type="Node2D" parent="."]
+[node name="Player" parent="." instance=ExtResource("1_player_scene")]
 
-[node name="Spawn1" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(-350, -200)
-
-[node name="Spawn2" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(350, -200)
-
-[node name="Spawn3" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(0, 220)
-
-[node name="Spawn4" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(-400, 250)
-
-[node name="Spawn5" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(400, 250)
-
-[node name="Spawn6" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(0, -380)
-
-[node name="Spawn7" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(-350, 80)
-
-[node name="Spawn8" type="Marker2D" parent="EnemySpawns"]
-position = Vector2(350, 80)
-
-[node name="ArcherSpawns" type="Node2D" parent="."]
-
-[node name="ASpawn1" type="Marker2D" parent="ArcherSpawns"]
-position = Vector2(-560, -320)
-
-[node name="ASpawn2" type="Marker2D" parent="ArcherSpawns"]
-position = Vector2(560, -320)
-
-[node name="ASpawn3" type="Marker2D" parent="ArcherSpawns"]
-position = Vector2(-560, 320)
-
-[node name="ASpawn4" type="Marker2D" parent="ArcherSpawns"]
-position = Vector2(560, 320)
-
-[node name="BruteSpawns" type="Node2D" parent="."]
-
-[node name="BSpawn1" type="Marker2D" parent="BruteSpawns"]
-position = Vector2(-120, -100)
-
-[node name="BSpawn2" type="Marker2D" parent="BruteSpawns"]
-position = Vector2(120, 100)
+[node name="PlayerSpawn" type="Marker2D" parent="."]
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -171,9 +68,9 @@ text = ""
 [node name="RoomLabel" type="Label" parent="HUD"]
 offset_left = 20.0
 offset_top = 136.0
-offset_right = 320.0
+offset_right = 440.0
 offset_bottom = 156.0
-text = "Sala 1/14"
+text = "Sala"
 
 [node name="NivelLabel" type="Label" parent="HUD"]
 offset_left = 20.0
@@ -213,6 +110,14 @@ offset_right = 320.0
 offset_bottom = 266.0
 text = "Fragmentos: 0"
 
+[node name="Minimap" type="Control" parent="HUD"]
+offset_left = 20.0
+offset_top = 300.0
+offset_right = 120.0
+offset_bottom = 400.0
+mouse_filter = 2
+script = ExtResource("1_minimap")
+
 [node name="BossLabel" type="Label" parent="HUD"]
 visible = false
 offset_left = 440.0
@@ -227,13 +132,15 @@ text = "BOSS"
 
 [node name="EndLabel" type="Label" parent="HUD"]
 visible = false
-offset_left = 440.0
+offset_left = 380.0
 offset_top = 90.0
-offset_right = 840.0
-offset_bottom = 130.0
+offset_right = 900.0
+offset_bottom = 150.0
 horizontal_alignment = 1
 vertical_alignment = 1
 theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 1
 text = ""
 
 [node name="TargetName" type="Label" parent="HUD"]

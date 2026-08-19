@@ -352,13 +352,16 @@ func _on_murio() -> void:
     set_collision_layer(0)
     set_collision_mask(0)
     AudioManager.play_sfx("enemy_death")
-    GameManager.anadir_xp(xp_valor)
     CombatFX.numero_dano("+%d XP" % xp_valor, global_position + Vector2(0, -24), Color(0.65, 0.75, 1))
     var tw: Tween = create_tween()
     tw.tween_property(sprite, "modulate:a", 0.0, 0.4)
     tw.tween_callback(func():
         muerto.emit(global_position)
         _soltar_loot()
+        # El XP se concede al final: subir de nivel abre el modal de perks y
+        # pausa el árbol, lo que congelaría este tween (PauseBound) y la señal
+        # de muerte nunca llegaría a la sala.
+        GameManager.anadir_xp(xp_valor)
         queue_free())
 
 

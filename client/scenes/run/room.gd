@@ -1,25 +1,32 @@
 extends Node2D
-## Sala de la run (Fase 2). Se genera a partir de la configuración del
-## RunGenerator: enemigos escalados por profundidad y salida al despejarla.
-## La última sala es el jefe (placeholder: bruto gigante).
+## Mazmorra interconectada (Fase 2, rediseño).
+## En vez de salas lineales con transición de escena, se construye toda la
+## cuadrícula del RunGenerator en una única escena: pasajes abiertos entre
+## salas, niebla de exploración, cofres, minimapa y jefe en la sala más lejana.
+## Derrotar al jefe marca la run como completa pero puedes seguir explorando.
 
 const SlimeScene: PackedScene = preload("res://scenes/enemies/slime.tscn")
 const ArcherScene: PackedScene = preload("res://scenes/enemies/archer.tscn")
 const BruteScene: PackedScene = preload("res://scenes/enemies/brute.tscn")
 const BossScene: PackedScene = preload("res://scenes/enemies/boss.tscn")
-const ExitDoorScene: PackedScene = preload("res://scenes/run/exit_door.tscn")
-const ANCHO_MUNDO: float = 1600.0
-const ALTO_MUNDO: float = 900.0
+const PillarScene: PackedScene = preload("res://scenes/arena/pillar.tscn")
+const ChestScene: PackedScene = preload("res://scenes/run/chest.tscn")
+
+const ROOM_SIZE: float = RunGenerator.ROOM_SIZE
+const MITAD: float = RunGenerator.MITAD
+const GRID: Vector2i = RunGenerator.GRID
+const ANCHO_MUNDO: float = GRID.x * ROOM_SIZE
+const ALTO_MUNDO: float = GRID.y * ROOM_SIZE
 
 @onready var player: CharacterBody2D = $Player
 @onready var enemies: Node2D = $Enemies
 @onready var player_spawn: Marker2D = $PlayerSpawn
-@onready var enemy_spawns: Node2D = $EnemySpawns
-@onready var archer_spawns: Node2D = $ArcherSpawns
-@onready var brute_spawns: Node2D = $BruteSpawns
-@onready var floor_poly: Polygon2D = $Floor
+@onready var floors: Node2D = $Floors
 @onready var walls: Node2D = $Walls
-@onready var pillars: Array = [$Pillar1, $Pillar2, $Pillar3, $Pillar4, $Pillar5, $Pillar6]
+@onready var pillars: Node2D = $Pillars
+@onready var covers: Node2D = $Covers
+@onready var chests: Node2D = $Chests
+@onready var props: Node2D = $Props
 @onready var hud_health: ProgressBar = $HUD/HealthBar
 @onready var hud_dash: ProgressBar = $HUD/DashBar
 @onready var hud_loot: Label = $HUD/LootLabel
@@ -36,6 +43,7 @@ const ALTO_MUNDO: float = 900.0
 @onready var target_name: Label = $HUD/TargetName
 @onready var target_hp: ProgressBar = $HUD/TargetHP
 @onready var target_buffs: Label = $HUD/TargetBuffs
+@onready var minimap: Control = $HUD/Minimap
 @onready var status_layer: CanvasLayer = $StatusLayer
 @onready var status_clase: Label = $StatusLayer/Panel/V/ClaseLine
 @onready var status_text: Label = $StatusLayer/Panel/V/StatusText
@@ -51,9 +59,9 @@ const ALTO_MUNDO: float = 900.0
 @onready var inv_items: VBoxContainer = $InventoryLayer/Items
 @onready var inv_extra: Button = $InventoryLayer/ExtraButton
 
-var restantes: int = 0
-var _config: Dictionary = {}
-var _sala_abierta: bool = true
+var _restantes: Dictionary = {}
+var _covers_por_sala: Dictionary = {}
+var _boss_muerto: bool = false
 var _opciones: Array[String] = []
 
 
@@ -61,16 +69,14 @@ func _ready() -> void:
     # Fallback: si se abre la sala sin run activa (prueba/editor), arranca una.
     if GameManager.run.is_empty():
         GameManager.iniciar_run(12345)
-    _config = GameManager.sala_config()
-    _aplicar_bioma()
 
     var cam: Camera2D = $Player/Camera
-    cam.limit_left = -int(ANCHO_MUNDO / 2)
-    cam.limit_top = -int(ALTO_MUNDO / 2)
-    cam.limit_right = int(ANCHO_MUNDO / 2)
-    cam.limit_bottom = int(ALTO_MUNDO / 2)
+    cam.limit_left = -int(MITAD)
+    cam.limit_top = -int(MITAD)
+    cam.limit_right = int((GRID.x - 1) * ROOM_SIZE + MITAD)
+    cam.limit_bottom = int((GRID.y - 1) * ROOM_SIZE + MITAD)
 
-    player.global_position = player_spawn.global_position
+    player.global_position = _centro(GameManager.sala_actual) + Vector2(0, 150)
     hud_health.max_value = player.health.maximo
     hud_health.value = player.health.actual
     player.hp_cambio.connect(_on_player_hp)
@@ -101,18 +107,15 @@ func _ready() -> void:
     _actualizar_hud_mochila()
     _actualizar_hud_equip()
     hud_fragmentos.text = "Fragmentos: %d" % GameManager.fragmentos
-    if _config.tipo == "boss":
-        hud_room.text = "JEFE — %s — Sala %d/%d" % [
-            _bioma_nombre(), GameManager.sala_actual + 1, GameManager.run.size()]
-    _armar_sala()
 
-
-func _bioma_nombre() -> String:
-    return RunGenerator.BIOMAS.get(GameManager.bioma, RunGenerator.BIOMAS["cripta"]).get("nombre", "Cripta")
+    _construir_dungeon()
+    _explorar_sala(GameManager.sala_actual)
+    _actualizar_hud_sala()
+    _actualizar_minimapa()
 
 
 func _process(delta: float) -> void:
-    if Input.is_key_pressed(KEY_R) and not inv_layer.visible:
+    if Input.is_key_pressed(KEY_R) and not inv_layer.visible and not status_layer.visible and not perk_layer.visible:
         GameManager.iniciar_run(randi())
         SceneManager.cambiar_a("res://scenes/run/room.tscn")
     if Input.is_action_just_pressed("status") and not perk_layer.visible and not inv_layer.visible:
@@ -124,31 +127,200 @@ func _process(delta: float) -> void:
     if Input.is_action_just_pressed("ui_cancel") and status_layer.visible:
         status_layer.hide()
     _actualizar_panel_objetivo(delta)
+    # Detección de la sala actual por la posición del jugador.
+    var celda: Vector2i = _celda_de(player.global_position)
+    if GameManager.run.has(celda) and celda != GameManager.sala_actual:
+        GameManager.entrar_sala(celda)
+        _explorar_sala(celda)
+        _actualizar_hud_sala()
+        _actualizar_minimapa()
 
 
-func _armar_sala() -> void:
-    restantes = 0
-    for grupo in _config.get("enemigos", []):
+# --- Construcción de la mazmorra ---------------------------------------------
+
+func _centro(pos: Vector2i) -> Vector2:
+    return Vector2(pos) * ROOM_SIZE
+
+
+func _celda_de(world_pos: Vector2) -> Vector2i:
+    return Vector2i(
+        floori(world_pos.x / ROOM_SIZE + 0.5),
+        floori(world_pos.y / ROOM_SIZE + 0.5))
+
+
+func _construir_dungeon() -> void:
+    var paleta: Dictionary = RunGenerator.BIOMAS.get(GameManager.bioma, RunGenerator.BIOMAS["cripta"])
+    for pos in GameManager.run:
+        var cfg: Dictionary = GameManager.run[pos]
+        var centro: Vector2 = _centro(pos)
+        _construir_suelo(pos, centro, paleta)
+        _construir_pilares(centro, paleta)
+        for lado in ["N", "S", "E", "O"]:
+            if _tiene_vecino(cfg, lado):
+                _construir_puerta(centro, lado)
+            else:
+                _construir_muro(centro, lado, paleta)
+        _construir_niebla(pos, centro)
+        if cfg.cofre:
+            _spawnear_cofre(pos, Vector2(0, 60))
+
+
+func _rect_sala(centro: Vector2) -> PackedVector2Array:
+    return PackedVector2Array([
+        centro + Vector2(-MITAD, -MITAD),
+        centro + Vector2(MITAD, -MITAD),
+        centro + Vector2(MITAD, MITAD),
+        centro + Vector2(-MITAD, MITAD),
+    ])
+
+
+func _construir_suelo(pos: Vector2i, centro: Vector2, paleta: Dictionary) -> void:
+    var suelo := Polygon2D.new()
+    suelo.color = paleta.suelo
+    suelo.z_index = -2
+    suelo.polygon = _rect_sala(centro)
+    floors.add_child(suelo)
+
+
+func _construir_pilares(centro: Vector2, paleta: Dictionary) -> void:
+    for corner in [Vector2(-260, -260), Vector2(260, -260), Vector2(260, 260), Vector2(-260, 260)]:
+        var p: StaticBody2D = PillarScene.instantiate()
+        p.position = centro + corner
+        p.get_node("Visual").color = paleta.pilar
+        pillars.add_child(p)
+
+
+func _tiene_vecino(cfg: Dictionary, lado: String) -> bool:
+    var d: Vector2i
+    match lado:
+        "N":
+            d = Vector2i(0, -1)
+        "S":
+            d = Vector2i(0, 1)
+        "E":
+            d = Vector2i(1, 0)
+        "O":
+            d = Vector2i(-1, 0)
+    return (cfg.pos + d) in cfg.vecinos
+
+
+func _construir_muro(centro: Vector2, lado: String, paleta: Dictionary) -> void:
+    var wall := StaticBody2D.new()
+    wall.collision_layer = 4
+    wall.collision_mask = 0
+    var vis := Polygon2D.new()
+    vis.color = paleta.pared
+    wall.add_child(vis)
+    var col := CollisionShape2D.new()
+    wall.add_child(col)
+    var shape := RectangleShape2D.new()
+    col.shape = shape
+    var p: Vector2
+    match lado:
+        "N":
+            p = Vector2(0, -MITAD + 20)
+            shape.size = Vector2(ROOM_SIZE, 40)
+            vis.polygon = PackedVector2Array([
+                Vector2(-MITAD, -MITAD), Vector2(MITAD, -MITAD),
+                Vector2(MITAD, -MITAD + 40), Vector2(-MITAD, -MITAD + 40)])
+        "S":
+            p = Vector2(0, MITAD - 20)
+            shape.size = Vector2(ROOM_SIZE, 40)
+            vis.polygon = PackedVector2Array([
+                Vector2(-MITAD, MITAD), Vector2(MITAD, MITAD),
+                Vector2(MITAD, MITAD - 40), Vector2(-MITAD, MITAD - 40)])
+        "E":
+            p = Vector2(MITAD - 20, 0)
+            shape.size = Vector2(40, ROOM_SIZE)
+            vis.polygon = PackedVector2Array([
+                Vector2(MITAD, -MITAD), Vector2(MITAD, MITAD),
+                Vector2(MITAD - 40, MITAD), Vector2(MITAD - 40, -MITAD)])
+        "O":
+            p = Vector2(-MITAD + 20, 0)
+            shape.size = Vector2(40, ROOM_SIZE)
+            vis.polygon = PackedVector2Array([
+                Vector2(-MITAD, -MITAD), Vector2(-MITAD, MITAD),
+                Vector2(-MITAD + 40, MITAD), Vector2(-MITAD + 40, -MITAD)])
+    wall.position = centro + p
+    walls.add_child(wall)
+
+
+func _construir_puerta(centro: Vector2, lado: String) -> void:
+    """Umbral visible que marca el pasaje abierto entre dos salas."""
+    var umbral := Polygon2D.new()
+    umbral.color = Color(0.85, 0.7, 0.4, 0.7)
+    umbral.z_index = -1
+    match lado:
+        "N":
+            umbral.polygon = PackedVector2Array([
+                Vector2(-70, -MITAD), Vector2(70, -MITAD),
+                Vector2(70, -MITAD + 12), Vector2(-70, -MITAD + 12)])
+        "S":
+            umbral.polygon = PackedVector2Array([
+                Vector2(-70, MITAD), Vector2(70, MITAD),
+                Vector2(70, MITAD - 12), Vector2(-70, MITAD - 12)])
+        "E":
+            umbral.polygon = PackedVector2Array([
+                Vector2(MITAD, -70), Vector2(MITAD, 70),
+                Vector2(MITAD - 12, 70), Vector2(MITAD - 12, -70)])
+        "O":
+            umbral.polygon = PackedVector2Array([
+                Vector2(-MITAD, -70), Vector2(-MITAD, 70),
+                Vector2(-MITAD + 12, 70), Vector2(-MITAD + 12, -70)])
+    umbral.position = centro
+    props.add_child(umbral)
+
+
+func _construir_niebla(pos: Vector2i, centro: Vector2) -> void:
+    var cover := Polygon2D.new()
+    cover.color = Color(0, 0, 0, 0.9)
+    cover.z_index = -1
+    cover.polygon = _rect_sala(centro)
+    covers.add_child(cover)
+    _covers_por_sala[pos] = cover
+
+
+# --- Exploración y enemigos ---------------------------------------------------
+
+func _explorar_sala(pos: Vector2i) -> void:
+    var cfg: Dictionary = GameManager.run[pos]
+    if cfg.explorada:
+        return
+    cfg.explorada = true
+    if _covers_por_sala.has(pos):
+        _covers_por_sala[pos].visible = false
+    if not cfg.limpiada:
+        _armar_sala(pos)
+    _actualizar_minimapa()
+
+
+func _armar_sala(pos: Vector2i) -> void:
+    var cfg: Dictionary = GameManager.run[pos]
+    var centro: Vector2 = _centro(pos)
+    var n: int = 0
+    for grupo in cfg.get("enemigos", []):
         var escena: PackedScene = _escena_para(grupo.tipo)
-        var markers: Node2D = _markers_para(grupo.tipo)
         for i in range(grupo.cantidad):
-            var marker: Marker2D = markers.get_child(i % markers.get_child_count())
             var enemigo: CharacterBody2D = escena.instantiate()
-            enemigo.global_position = marker.global_position
+            enemigo.global_position = centro + _spawn_offset(i, grupo.cantidad)
             enemigo.jugador = player
-            enemigo.muerto.connect(_on_enemigo_muerto)
+            enemigo.muerto.connect(_on_enemigo_muerto.bind(pos))
             if grupo.tipo == "boss":
-                # El patrón se configura antes de add_child (se lee en _ready).
                 enemigo.patron = _boss_para_bioma(GameManager.bioma)
-                enemigo.profundidad = _config.profundidad
+                enemigo.profundidad = cfg.profundidad
             enemies.add_child(enemigo)
-            # health/sprite (@onready) solo existen tras add_child.
             if grupo.tipo == "boss":
                 _configurar_boss(enemigo)
             else:
-                enemigo.escalar(_config.profundidad)
-            restantes += 1
-    hud_enemy.text = "Enemigos: %d" % restantes
+                enemigo.escalar(cfg.profundidad)
+            n += 1
+    _restantes[pos] = n
+    _refrescar_enemigos_hud()
+
+
+func _spawn_offset(i: int, total: int) -> Vector2:
+    var ang: float = TAU * (i + 0.5) / maxi(total, 1)
+    return Vector2.from_angle(ang) * 180.0 + Vector2(0, 40)
 
 
 func _escena_para(tipo: String) -> PackedScene:
@@ -173,16 +345,6 @@ func _boss_para_bioma(bioma: String) -> String:
             return "lich"
 
 
-func _markers_para(tipo: String) -> Node2D:
-    match tipo:
-        "archer":
-            return archer_spawns
-        "brute", "boss":
-            return brute_spawns
-        _:
-            return enemy_spawns
-
-
 func _configurar_boss(boss: CharacterBody2D) -> void:
     var hp: int = 400
     match boss.patron:
@@ -201,17 +363,63 @@ func _configurar_boss(boss: CharacterBody2D) -> void:
     boss_label.show()
 
 
-func _aplicar_bioma() -> void:
-    """Pinta suelo, paredes y pilares según el bioma de la run."""
+func _on_enemigo_muerto(_posicion: Vector2, pos: Vector2i) -> void:
+    _restantes[pos] = maxi(_restantes.get(pos, 0) - 1, 0)
+    _refrescar_enemigos_hud()
+    var cfg: Dictionary = GameManager.run[pos]
+    if _restantes[pos] == 0 and not cfg.limpiada:
+        cfg.limpiada = true
+        CombatFX.numero_dano("SALA DESPEJADA", player.global_position, Color(0.5, 1, 0.5))
+        if cfg.tipo == "boss":
+            _spawnear_cofre(pos, Vector2(0, 40))
+            _on_boss_muerto(pos)
+        elif cfg.tipo in ["combat", "elite"]:
+            _recompensa_sala(pos, cfg)
+        _actualizar_minimapa()
+
+
+func _recompensa_sala(pos: Vector2i, cfg: Dictionary) -> void:
+    var suelta: bool = cfg.tipo == "elite"
+    if not suelta:
+        var r: int = absi(pos.x * 7 + pos.y * 13) % 100
+        suelta = r < 30
+    if suelta:
+        _spawnear_cofre(pos, Vector2(0, 40))
+
+
+func _spawnear_cofre(pos: Vector2i, offset: Vector2) -> void:
+    var c: Node2D = ChestScene.instantiate()
+    c.profundidad = GameManager.run[pos].profundidad
+    c.position = _centro(pos) + offset
+    chests.add_child(c)
+
+
+func _on_boss_muerto(_pos: Vector2i) -> void:
+    if _boss_muerto:
+        return
+    _boss_muerto = true
+    boss_label.hide()
+    end_label.text = "RUN COMPLETA — el jefe ha caído.\nSigue explorando o pulsa R para otra run."
+    end_label.show()
+    CombatFX.numero_dano("JEFE DERROTADO", player.global_position, Color(1, 0.9, 0.5))
+
+
+func _refrescar_enemigos_hud() -> void:
+    hud_enemy.text = "Enemigos: %d" % _restantes.get(GameManager.sala_actual, 0)
+
+
+func _actualizar_hud_sala() -> void:
+    var cfg: Dictionary = GameManager.sala_config()
     var paleta: Dictionary = RunGenerator.BIOMAS.get(GameManager.bioma, RunGenerator.BIOMAS["cripta"])
-    floor_poly.color = paleta.suelo
-    for pared in walls.get_children():
-        if pared is Polygon2D:
-            pared.color = paleta.pared
-    for pilar in pillars:
-        pilar.get_node("Visual").color = paleta.pilar
-    hud_room.text = "%s — %s — Sala %d/%d" % [
-        paleta.nombre, _tipo_nombre(_config.tipo), GameManager.sala_actual + 1, GameManager.run.size()]
+    var n: int = GameManager.sala_actual.x * GRID.y + GameManager.sala_actual.y + 1
+    hud_room.text = "%s — %s — Sala %d/%d (%d,%d)" % [
+        paleta.nombre, _tipo_nombre(cfg.tipo), n, GameManager.run.size(),
+        GameManager.sala_actual.x, GameManager.sala_actual.y]
+    _refrescar_enemigos_hud()
+
+
+func _actualizar_minimapa() -> void:
+    minimap.actualizar(GameManager.run, GameManager.sala_actual, GameManager.jefe)
 
 
 func _tipo_nombre(tipo: String) -> String:
@@ -224,105 +432,25 @@ func _tipo_nombre(tipo: String) -> String:
             return "Evento"
         "shop":
             return "Tienda"
+        "treasure":
+            return "Tesoro"
+        "start":
+            return "Inicio"
         "boss":
             return "Jefe"
         _:
             return "Sala"
 
 
-func _on_enemigo_muerto(posicion: Vector2) -> void:
-    restantes -= 1
-    hud_enemy.text = "Enemigos: %d" % maxi(restantes, 0)
-    if restantes <= 0 and _sala_abierta:
-        _sala_abierta = false
-        _abrir_salida()
+func _bioma_nombre() -> String:
+    return RunGenerator.BIOMAS.get(GameManager.bioma, RunGenerator.BIOMAS["cripta"]).get("nombre", "Cripta")
 
 
-func _abrir_salida() -> void:
-    CombatFX.numero_dano("SALA DESPEJADA", player.global_position, Color(0.5, 1, 0.5))
-    if _config.tipo == "boss":
-        end_label.text = "RUN COMPLETA — pulsa R para otra run"
-        end_label.show()
-        return
-    var door := ExitDoorScene.instantiate()
-    add_child(door)
-    door.global_position = Vector2(740, 0)
-
+# --- Jugador ------------------------------------------------------------------
 
 func _on_player_hp(actual: int, maximo: int) -> void:
     hud_health.max_value = maximo
     hud_health.value = actual
-
-
-# --- Panel del rival objetivo -------------------------------------------------
-
-var _objetivo: Node2D
-var _t_refresco_objetivo: float = 0.0
-
-
-func _on_objetivo_cambio(nodo: Node2D) -> void:
-    _objetivo = nodo
-    if is_instance_valid(nodo):
-        target_name.text = nodo.nombre_entidad() if nodo.has_method("nombre_entidad") else "Enemigo"
-        if nodo.get("health"):
-            target_hp.max_value = nodo.health.maximo
-            target_hp.value = nodo.health.actual
-    _actualizar_panel_objetivo(0.0)
-
-
-func _actualizar_panel_objetivo(delta: float) -> void:
-    _t_refresco_objetivo -= delta
-    var visible: bool = is_instance_valid(_objetivo)
-    target_name.visible = visible
-    target_hp.visible = visible
-    target_buffs.visible = visible
-    if not visible:
-        return
-    if _t_refresco_objetivo > 0.0:
-        return
-    _t_refresco_objetivo = 0.1
-    if _objetivo.get("health"):
-        target_hp.max_value = _objetivo.health.maximo
-        target_hp.value = _objetivo.health.actual
-    var partes: Array[String] = []
-    if _objetivo.has_method("buffs_resumen"):
-        for b in _objetivo.buffs_resumen():
-            partes.append(b.nombre)
-    target_buffs.text = " | ".join(partes)
-
-
-# --- Panel del estado del personaje -------------------------------------------
-
-func _toggle_estado() -> void:
-    status_layer.visible = not status_layer.visible
-    if status_layer.visible:
-        _refrescar_estado()
-
-
-func _refrescar_estado() -> void:
-    var clase_info: Dictionary = GameManager.CLASES[GameManager.clase]
-    status_clase.text = "%s — Nivel %d" % [clase_info.nombre, GameManager.nivel]
-    status_clase.add_theme_color_override("font_color", clase_info.color)
-    var s: Dictionary = player.stats_resumen()
-    var lineas: Array[String] = [
-        "Vida: %d / %d" % [s.vida_actual, s.vida_max],
-        "Daño (golpe / giro): %d / %d" % [s.dano_golpe, s.dano_giro],
-        "Crítico: %.0f%%" % s.crit,
-        "Velocidad: %.0f" % s.velocidad,
-        "Reducción de daño: %.0f%%" % s.armadura,
-        "Recarga dash: %.2fs   Recarga giro: %.2fs" % [s.dash_cd, s.giro_cd],
-    ]
-    if s.regen > 0:
-        lineas.append("Regeneración: +%d PV/s" % s.regen)
-    if s.vampiro > 0:
-        lineas.append("Robavida: +%d PV por golpe" % s.vampiro)
-    lineas.append("XP ganada: x%.2f" % s.xp_mult)
-    status_text.text = "\n".join(lineas)
-    var partes: Array[String] = []
-    for id in GameManager.perks:
-        var p: Dictionary = GameManager.PERKS[id]
-        partes.append("%s (+%d)" % [p.nombre, GameManager.perk_cuenta(id)])
-    status_perks.text = "Perks: " + (", ".join(partes) if not partes.is_empty() else "ninguno")
 
 
 func _on_player_murio() -> void:
@@ -330,6 +458,17 @@ func _on_player_murio() -> void:
     CombatFX.numero_dano("HAS MUERTO", player.global_position, Color.WHITE)
     get_tree().create_timer(1.5).timeout.connect(_respawn_jugador)
 
+
+func _respawn_jugador() -> void:
+    player.global_position = _centro(GameManager.sala_actual) + Vector2(0, 150)
+    player.health.curar(player.health.maximo)
+    player.estado = "idle"
+    player.set_collision_layer(1)
+    player.set_collision_mask(4)
+    player.show()
+
+
+# --- Perks / inventario -------------------------------------------------------
 
 func _on_perk_disponible() -> void:
     if GameManager.perk_puntos > 0 and not perk_layer.visible:
@@ -358,15 +497,6 @@ func _seleccionar_perk(indice: int) -> void:
     else:
         perk_layer.hide()
         get_tree().paused = false
-
-
-func _respawn_jugador() -> void:
-    player.global_position = player_spawn.global_position
-    player.health.curar(player.health.maximo)
-    player.estado = "idle"
-    player.set_collision_layer(1)
-    player.set_collision_mask(4)
-    player.show()
 
 
 func _toggle_inventario() -> void:
@@ -438,3 +568,74 @@ func _actualizar_hud_equip() -> void:
         hud_equip.text = "Equipo: %d/7 piezas — sin bonus" % piezas
     else:
         hud_equip.text = "Equipo: %d/7 piezas — %s" % [piezas, " | ".join(partes)]
+
+
+# --- Panel del rival objetivo -------------------------------------------------
+
+var _objetivo: Node2D
+var _t_refresco_objetivo: float = 0.0
+
+
+func _on_objetivo_cambio(nodo: Node2D) -> void:
+    _objetivo = nodo
+    if is_instance_valid(nodo):
+        target_name.text = nodo.nombre_entidad() if nodo.has_method("nombre_entidad") else "Enemigo"
+        if nodo.get("health"):
+            target_hp.max_value = nodo.health.maximo
+            target_hp.value = nodo.health.actual
+    _actualizar_panel_objetivo(0.0)
+
+
+func _actualizar_panel_objetivo(delta: float) -> void:
+    _t_refresco_objetivo -= delta
+    var visible: bool = is_instance_valid(_objetivo)
+    target_name.visible = visible
+    target_hp.visible = visible
+    target_buffs.visible = visible
+    if not visible:
+        return
+    if _t_refresco_objetivo > 0.0:
+        return
+    _t_refresco_objetivo = 0.1
+    if _objetivo.get("health"):
+        target_hp.max_value = _objetivo.health.maximo
+        target_hp.value = _objetivo.health.actual
+    var partes: Array[String] = []
+    if _objetivo.has_method("buffs_resumen"):
+        for b in _objetivo.buffs_resumen():
+            partes.append(b.nombre)
+    target_buffs.text = " | ".join(partes)
+
+
+# --- Panel del estado del personaje -------------------------------------------
+
+func _toggle_estado() -> void:
+    status_layer.visible = not status_layer.visible
+    if status_layer.visible:
+        _refrescar_estado()
+
+
+func _refrescar_estado() -> void:
+    var clase_info: Dictionary = GameManager.CLASES[GameManager.clase]
+    status_clase.text = "%s — Nivel %d" % [clase_info.nombre, GameManager.nivel]
+    status_clase.add_theme_color_override("font_color", clase_info.color)
+    var s: Dictionary = player.stats_resumen()
+    var lineas: Array[String] = [
+        "Vida: %d / %d" % [s.vida_actual, s.vida_max],
+        "Daño (golpe / giro): %d / %d" % [s.dano_golpe, s.dano_giro],
+        "Crítico: %.0f%%" % s.crit,
+        "Velocidad: %.0f" % s.velocidad,
+        "Reducción de daño: %.0f%%" % s.armadura,
+        "Recarga dash: %.2fs   Recarga giro: %.2fs" % [s.dash_cd, s.giro_cd],
+    ]
+    if s.regen > 0:
+        lineas.append("Regeneración: +%d PV/s" % s.regen)
+    if s.vampiro > 0:
+        lineas.append("Robavida: +%d PV por golpe" % s.vampiro)
+    lineas.append("XP ganada: x%.2f" % s.xp_mult)
+    status_text.text = "\n".join(lineas)
+    var partes: Array[String] = []
+    for id in GameManager.perks:
+        var p: Dictionary = GameManager.PERKS[id]
+        partes.append("%s (+%d)" % [p.nombre, GameManager.perk_cuenta(id)])
+    status_perks.text = "Perks: " + (", ".join(partes) if not partes.is_empty() else "ninguno")

@@ -1,11 +1,16 @@
 class_name RunGenerator
 extends RefCounted
-## Genera el grafo de salas de una run a partir de una seed (Fase 2).
-## El servidor manda la seed y el bioma; aquí se deriva todo de forma
-## determinista: tipos de sala (60% combate / 25% evento-tienda / 15% élite),
-## boss garantizado al final y composición de enemigos escalada por profundidad.
+## Genera un mapa de mazmorra interconectado a partir de una seed (Fase 2).
+##
+## En vez de una secuencia lineal, la run es una cuadrícula de salas unidas
+## por pasajes abiertos (árbol de expansión + algunos bucles). El servidor
+## manda la seed y el bioma; aquí se deriva todo de forma determinista:
+## tipos de sala según la distancia al inicio (combate/élite/tienda/tesoro/
+## evento), jefe en la sala más lejana y composición de enemigos escalada.
 
-const TOTAL_SALAS: int = 14
+const GRID := Vector2i(5, 5)
+const ROOM_SIZE: float = 900.0
+const MITAD: float = ROOM_SIZE / 2.0
 
 ## Paletas por bioma (id -> colores de suelo, pared y pilares).
 const BIOMAS := {
@@ -29,65 +34,179 @@ const BIOMAS := {
     },
 }
 
-var salas: Array[Dictionary] = []
+## Direcciones cardinales para vecinos.
+const DIRS: Array[Vector2i] = [
+    Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+]
+
+var salas: Dictionary = {}   # Vector2i -> config de sala
+var inicio: Vector2i = Vector2i(2, 2)
+var jefe: Vector2i = Vector2i(2, 2)
 
 
 func generar(seed_run: int, bioma: String = "cripta") -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = seed_run
     salas.clear()
-    for i in range(TOTAL_SALAS):
-        var profundidad: int = i + 1
-        var tipo: String = _tipo_sala(profundidad, rng)
-        salas.append({
-            "id": i,
+    inicio = Vector2i(GRID.x / 2, GRID.y / 2)
+
+    var adyacencia: Dictionary = _generar_grafo(rng)
+    var dist: Dictionary = _bfs(inicio, adyacencia)
+    jefe = _celda_mas_lejana(dist)
+
+    # Tipos: 2 élites y 1 tienda entre las salas más profundas (sin el jefe).
+    var profundas: Array = dist.keys().filter(func(c: Vector2i) -> bool:
+        return c != inicio and c != jefe and dist[c] >= 2)
+    profundas.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+        return dist[a] > dist[b])
+
+    var tipos := {}
+    for i in range(mini(2, profundas.size())):
+        tipos[profundas[i]] = "elite"
+    if profundas.size() > 2:
+        tipos[profundas[2]] = "shop"
+
+    var elites_puestos: int = mini(2, profundas.size())
+    var shop_puesta: bool = profundas.size() > 2
+
+    for celda in dist.keys():
+        var tipo: String = "combat"
+        var cofre: bool = false
+        if celda == inicio:
+            tipo = "start"
+            cofre = true
+        elif celda == jefe:
+            tipo = "boss"
+        elif tipos.get(celda, "") == "elite":
+            tipo = "elite"
+        elif tipos.get(celda, "") == "shop":
+            tipo = "shop"
+        else:
+            var r: float = rng.randf()
+            if r < 0.22:
+                tipo = "treasure"
+                cofre = true
+            elif r < 0.38:
+                tipo = "event"
+                cofre = true
+            elif r < 0.55:
+                cofre = true
+        salas[celda] = {
+            "pos": celda,
             "tipo": tipo,
-            "profundidad": profundidad,
+            "profundidad": dist[celda] + 1,
             "bioma": bioma,
             "bioma_nombre": BIOMAS.get(bioma, BIOMAS["cripta"]).get("nombre", "Cripta"),
-            "enemigos": _composicion(tipo, profundidad, rng, bioma),
-        })
-    # Jefe garantizado en la última sala.
-    salas[TOTAL_SALAS - 1]["tipo"] = "boss"
-    salas[TOTAL_SALAS - 1]["enemigos"] = [{"tipo": "boss", "cantidad": 1}]
-    # Estructura asegurada: 2 élites y 1 tienda en posiciones fijas.
-    salas[4]["tipo"] = "elite"
-    salas[4]["enemigos"] = _composicion("elite", 5, rng, bioma)
-    salas[9]["tipo"] = "elite"
-    salas[9]["enemigos"] = _composicion("elite", 10, rng, bioma)
-    salas[6]["tipo"] = "shop"
-    salas[6]["enemigos"] = _composicion("shop", 7, rng, bioma)
+            "vecinos": adyacencia[celda],
+            "enemigos": _composicion(tipo, dist[celda] + 1, rng, bioma),
+            "cofre": cofre,
+            "limpiada": false,
+            "explorada": false,
+        }
+
+    # Sanidad: si faltó la tienda por falta de salas profundas, forzamos una.
+    if not shop_puesta:
+        for celda in dist.keys():
+            if celda != inicio and celda != jefe and salas[celda].tipo != "elite":
+                salas[celda].tipo = "shop"
+                salas[celda].enemigos = _composicion("shop", dist[celda] + 1, rng, bioma)
+                break
 
 
-func _tipo_sala(profundidad: int, rng: RandomNumberGenerator) -> String:
-    if profundidad == 1:
-        return "combat"
-    var r: float = rng.randf()
-    if r < 0.7:
-        return "combat"
-    elif r < 0.87:
-        return "event" if rng.randf() < 0.5 else "shop"
-    else:
-        return "elite"
+## Árbol de expansión aleatorio desde el inicio + bucles extra para exploración.
+func _generar_grafo(rng: RandomNumberGenerator) -> Dictionary:
+    var adyacencia: Dictionary = {}
+    for x in range(GRID.x):
+        for y in range(GRID.y):
+            adyacencia[Vector2i(x, y)] = []
+    var en_arbol := {}
+    en_arbol[inicio] = true
+    var pila: Array[Vector2i] = [inicio]
+    while not pila.is_empty():
+        var celda: Vector2i = pila.back()
+        var vecinos: Array[Vector2i] = _vecinos(celda)
+        _mezclar(vecinos, rng)
+        var movido: bool = false
+        for v in vecinos:
+            if not en_arbol.has(v):
+                en_arbol[v] = true
+                adyacencia[celda].append(v)
+                adyacencia[v].append(celda)
+                pila.append(v)
+                movido = true
+                break
+        if not movido:
+            pila.pop_back()
+    # Bucles: algunos pasajes extra entre salas ya conectadas.
+    for celda in adyacencia.keys():
+        if rng.randf() < 0.3:
+            for v in _vecinos(celda):
+                if v != celda and adyacencia.has(v) and not (v in adyacencia[celda]):
+                    adyacencia[celda].append(v)
+                    adyacencia[v].append(celda)
+                    break
+    return adyacencia
+
+
+func _vecinos(celda: Vector2i) -> Array[Vector2i]:
+    var res: Array[Vector2i] = []
+    for d in DIRS:
+        var v: Vector2i = celda + d
+        if v.x >= 0 and v.x < GRID.x and v.y >= 0 and v.y < GRID.y:
+            res.append(v)
+    return res
+
+
+func _bfs(origen: Vector2i, adyacencia: Dictionary) -> Dictionary:
+    var dist := {}
+    dist[origen] = 0
+    var cola: Array[Vector2i] = [origen]
+    while not cola.is_empty():
+        var c: Vector2i = cola.pop_front()
+        for v in adyacencia[c]:
+            if not dist.has(v):
+                dist[v] = dist[c] + 1
+                cola.append(v)
+    return dist
+
+
+func _celda_mas_lejana(dist: Dictionary) -> Vector2i:
+    var mejor: Vector2i = inicio
+    var mejor_dist: int = -1
+    for c in dist.keys():
+        if dist[c] > mejor_dist:
+            mejor_dist = dist[c]
+            mejor = c
+    return mejor
+
+
+func _mezclar(arr: Array, rng: RandomNumberGenerator) -> void:
+    for i in range(arr.size() - 1, 0, -1):
+        var j: int = rng.randi_range(0, i)
+        var tmp = arr[i]
+        arr[i] = arr[j]
+        arr[j] = tmp
 
 
 func _composicion(tipo: String, profundidad: int, rng: RandomNumberGenerator, bioma: String) -> Array:
     var lista: Array = []
     match tipo:
+        "start":
+            pass
         "combat":
             var n: int = clampi(2 + profundidad / 2, 3, 8)
             lista.append({"tipo": "slime", "cantidad": maxi(n / 2, 1)})
             if profundidad >= 2:
                 lista.append({"tipo": "archer", "cantidad": maxi(n / 3, 1)})
-            # El bioma modula la aparición de bruto (más en la cripta).
             var prob_bruto: float = 0.5 if bioma == "cripta" else 0.35
-            if profundidad >= 5 and rng.randf() < prob_bruto:
+            if profundidad >= 4 and rng.randf() < prob_bruto:
                 lista.append({"tipo": "brute", "cantidad": 1})
         "elite":
             lista.append({"tipo": "brute", "cantidad": 2})
             lista.append({"tipo": "archer", "cantidad": 2})
+        "treasure":
+            lista.append({"tipo": "slime", "cantidad": 1})
         "event":
-            # Sala de evento: pocos enemigos (aquí irán cofres/recompensas).
             lista.append({"tipo": "slime", "cantidad": 2})
         "shop":
             lista.append({"tipo": "slime", "cantidad": 1})

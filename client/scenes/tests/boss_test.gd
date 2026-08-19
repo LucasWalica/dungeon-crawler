@@ -1,16 +1,20 @@
 extends Node
-## Test del boss por bioma (Fase 3).
-## Carga la sala del jefe con bioma "bosque" (treant) y verifica: patrón
-## correcto, fase 2 al bajar del 50% e invocación de esbirros.
+## Test del boss por bioma (Fase 3, mazmorra interconectada).
+## La sala del jefe se explora al entrar: se instancia la mazmorra con bioma
+## "bosque" y se verifica patrón treant, 500 HP, fase 2 e invocación.
 
 func _ready() -> void:
     GameManager.iniciar_run(12345, "bosque")
-    GameManager.sala_actual = GameManager.run.size() - 1
+    GameManager.sala_actual = GameManager.jefe
     var room: Node = load("res://scenes/run/room.tscn").instantiate()
     add_child(room)
     await get_tree().process_frame
     await get_tree().process_frame
     await get_tree().process_frame
+
+    # El jugador no debe morir durante la prueba: si muere, la escena pausa el
+    # árbol y el tween de muerte del boss (PauseBound) se congela.
+    room.player.health.invulnerable = true
 
     var boss: Node = null
     for n in room.get_node("Enemies").get_children():
@@ -32,5 +36,13 @@ func _ready() -> void:
             esbirros += 1
     print("ESBIRROS INVOCADOS:", esbirros)
     assert(esbirros == 3, "treant invoca 3 esbirros, eran %d" % esbirros)
+
+    # Muerte total del jefe: debe limpiar la sala y marcar la run completa.
+    boss.recibir_dano(99999, boss.global_position + Vector2(50, 0))
+    await get_tree().create_timer(1.0).timeout
+    assert(room._boss_muerto, "al morir el jefe la run debe marcarse completa")
+    assert(room.end_label.visible, "debe mostrarse el banner de run completa")
+    assert(room._restantes.get(GameManager.jefe, 1) == 0, "la sala del jefe debe quedar despejada")
+    print("BOSS DEATH OK: run completa")
     print("BOSS TEST PASS")
     get_tree().quit(0)

@@ -37,8 +37,23 @@ func _on_dungeons(dungeons: Array) -> void:
 func _on_dungeon_iniciada(seed: int, biome: String, biome_nombre: String) -> void:
     print("Dungeon iniciada: seed=%d biome=%s" % [seed, biome])
     GameManager.iniciar_run(seed, biome)
-    assert(GameManager.run.size() == 14, "14 salas")
+    assert(GameManager.run.size() == RunGenerator.GRID.x * RunGenerator.GRID.y, "salas de la cuadrícula")
     assert(GameManager.bioma == biome, "bioma aplicado")
-    print("RUN GENERADA OK: %d salas en %s" % [GameManager.run.size(), GameManager.bioma])
+    assert(_todas_alcanzables(), "todas las salas deben ser alcanzables desde el inicio")
+    assert(GameManager.run.has(GameManager.jefe) and GameManager.jefe != GameManager.sala_actual, "sala del jefe")
+    print("RUN GENERADA OK: %d salas conectadas en %s" % [GameManager.run.size(), GameManager.bioma])
     print("FLOW TEST PASS")
     get_tree().quit(0)
+
+
+func _todas_alcanzables() -> bool:
+    var dist := {}
+    dist[GameManager.sala_actual] = true
+    var cola: Array[Vector2i] = [GameManager.sala_actual]
+    while not cola.is_empty():
+        var c: Vector2i = cola.pop_front()
+        for v in GameManager.run[c].vecinos:
+            if not dist.has(v):
+                dist[v] = true
+                cola.append(v)
+    return dist.size() == GameManager.run.size()

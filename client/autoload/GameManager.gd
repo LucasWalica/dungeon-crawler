@@ -7,7 +7,7 @@ extends Node
 
 signal run_iniciada
 signal run_terminada(resultado)
-signal sala_cambiada(index: int, total: int)
+signal sala_cambiada(pos: Vector2i, total: int)
 signal loot_cambiado(total: int)
 signal xp_cambio(nivel: int, xp: int, necesaria: int)
 signal perk_disponible
@@ -72,8 +72,9 @@ const PERKS_CLASE := {
 
 var partida_actual: Dictionary = {}
 var loot_total: int = 0
-var run: Array[Dictionary] = []
-var sala_actual: int = 0
+var run: Dictionary = {}
+var sala_actual: Vector2i = Vector2i.ZERO
+var jefe: Vector2i = Vector2i.ZERO
 var bioma: String = "cripta"
 var xp: int = 0
 var nivel: int = 1
@@ -95,7 +96,8 @@ func set_clase(id: String) -> void:
 
 
 func iniciar_run(seed_run: int, biome: String = "cripta") -> void:
-    """Arranca una nueva run con una semilla y bioma concreto (del servidor)."""
+    """Arranca una nueva run con una semilla y bioma concreto (del servidor).
+    El mapa interconectado lo genera RunGenerator en una cuadrícula."""
     bioma = biome
     partida_actual = {"seed": seed_run, "iniciada": true}
     loot_total = 0
@@ -111,7 +113,8 @@ func iniciar_run(seed_run: int, biome: String = "cripta") -> void:
     var generador := RunGenerator.new()
     generador.generar(seed_run, bioma)
     run = generador.salas
-    sala_actual = 0
+    sala_actual = generador.inicio
+    jefe = generador.jefe
     run_iniciada.emit()
 
 
@@ -120,20 +123,18 @@ func sala_config() -> Dictionary:
     return run[sala_actual]
 
 
-func siguiente_sala() -> bool:
-    """Avanza a la siguiente sala. Devuelve false si la run ha terminado."""
-    if sala_actual >= run.size() - 1:
-        terminar_run({"salas": run.size(), "oro": loot_total, "nivel": nivel})
-        return false
-    sala_actual += 1
+func entrar_sala(pos: Vector2i) -> void:
+    """Mueve al jugador a una sala vecina del mapa (sin recargar la escena)."""
+    if not run.has(pos) or pos == sala_actual:
+        return
+    sala_actual = pos
     sala_cambiada.emit(sala_actual, run.size())
-    return true
 
 
 func terminar_run(resultado: Dictionary) -> void:
     """Cierra la run actual y emite el resultado para que la UI lo muestre."""
     partida_actual = {}
-    run = []
+    run = {}
     run_terminada.emit(resultado)
 
 
