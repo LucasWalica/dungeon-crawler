@@ -144,8 +144,10 @@ Jugador ──HTTP auth/crear sala──▶ Django (persistencia, catálogo, có
 - **Estado 2026-08-19**: Fase 2 core completa (run procedural con seed/bioma, XP/nivel/perks,
   itemización con 7 slots de equipo). Fase 3 arrancada: backend Django con Channels (WebSocket
   en `/ws/lobby/`, parties en memoria, tablón de mazmorras, inicio broadcast a la party),
-  `NetworkManager` con WebSocket real, escena de taberna (party + tablón) y 3 biomas
-  (cripta/bosque/abismo) con paleta aplicada a las salas. Login pendiente (se testea sin él).
+  `NetworkManager` con WebSocket real, escena de taberna (party + tablón), 3 biomas
+  (cripta/bosque/abismo) con paleta, 4 clases jugables (guerrero/ladrón/mago/clérigo con stats
+  y color) y 3 bosses por bioma (lich/treant/forjador con fase 2 e invocación). Login pendiente
+  (se testea sin él).
 - Generador procedural de grafo con seed: 12-16 salas, boss final garantizado, 1-2 miniboss,
   ratio 60/25/15, escalado por nivel de bioma.
 - Itemización bases+prefijos+sufijos, rarezas, drop instanciado, mochila limitada,

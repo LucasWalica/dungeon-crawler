@@ -15,8 +15,37 @@ signal perk_cambio
 signal mochila_cambio
 signal equip_cambio
 signal fragmentos_cambio(valor: int)
+signal clase_cambio
 
 const MAX_MOCHILA: int = 12
+
+## Catálogo de clases jugables (id -> stats base y color).
+const CLASES := {
+    "guerrero": {
+        "nombre": "Guerrero",
+        "descripcion": "+50 vida, +10% daño",
+        "vida": 50, "dano": 10, "velocidad": 0, "crit": 0, "armadura": 0,
+        "color": Color(0.85, 0.55, 0.3),
+    },
+    "ladron": {
+        "nombre": "Ladrón",
+        "descripcion": "+15% velocidad, +15% crítico",
+        "vida": 0, "dano": 0, "velocidad": 15, "crit": 15, "armadura": 0,
+        "color": Color(0.5, 0.75, 0.95),
+    },
+    "mago": {
+        "nombre": "Mago",
+        "descripcion": "+30% daño, -20 vida",
+        "vida": -20, "dano": 30, "velocidad": 0, "crit": 0, "armadura": 0,
+        "color": Color(0.7, 0.5, 0.95),
+    },
+    "clerigo": {
+        "nombre": "Clérigo",
+        "descripcion": "+25 vida, -15% daño recibido",
+        "vida": 25, "dano": 0, "velocidad": 0, "crit": 0, "armadura": 15,
+        "color": Color(0.9, 0.8, 0.5),
+    },
+}
 
 ## Catálogo de perks disponibles (id -> nombre y descripción).
 const PERKS := {
@@ -42,6 +71,14 @@ var equipadas: Dictionary = {
     "arma": {}, "escudo": {}, "casco": {}, "pechera": {}, "pantalones": {}, "botas": {}, "collar": {},
 }
 var fragmentos: int = 0
+var clase: String = "guerrero"
+
+
+func set_clase(id: String) -> void:
+    if not CLASES.has(id) or clase == id:
+        return
+    clase = id
+    clase_cambio.emit()
 
 
 func iniciar_run(seed_run: int, biome: String = "cripta") -> void:

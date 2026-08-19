@@ -6,6 +6,7 @@ extends Node2D
 const SlimeScene: PackedScene = preload("res://scenes/enemies/slime.tscn")
 const ArcherScene: PackedScene = preload("res://scenes/enemies/archer.tscn")
 const BruteScene: PackedScene = preload("res://scenes/enemies/brute.tscn")
+const BossScene: PackedScene = preload("res://scenes/enemies/boss.tscn")
 const ExitDoorScene: PackedScene = preload("res://scenes/run/exit_door.tscn")
 const ANCHO_MUNDO: float = 1600.0
 const ALTO_MUNDO: float = 900.0
@@ -123,8 +124,12 @@ func _armar_sala() -> void:
             enemigo.global_position = marker.global_position
             enemigo.jugador = player
             enemigo.muerto.connect(_on_enemigo_muerto)
+            if grupo.tipo == "boss":
+                # El patrón se configura antes de add_child (se lee en _ready).
+                enemigo.patron = _boss_para_bioma(GameManager.bioma)
+                enemigo.profundidad = _config.profundidad
             enemies.add_child(enemigo)
-            # health (@onready) solo existe tras add_child.
+            # health/sprite (@onready) solo existen tras add_child.
             if grupo.tipo == "boss":
                 _configurar_boss(enemigo)
             else:
@@ -137,10 +142,22 @@ func _escena_para(tipo: String) -> PackedScene:
     match tipo:
         "archer":
             return ArcherScene
-        "brute", "boss":
+        "brute":
             return BruteScene
+        "boss":
+            return BossScene
         _:
             return SlimeScene
+
+
+func _boss_para_bioma(bioma: String) -> String:
+    match bioma:
+        "bosque":
+            return "treant"
+        "abismo":
+            return "forjador"
+        _:
+            return "lich"
 
 
 func _markers_para(tipo: String) -> Node2D:
@@ -154,14 +171,17 @@ func _markers_para(tipo: String) -> Node2D:
 
 
 func _configurar_boss(boss: CharacterBody2D) -> void:
-    boss.health.maximo = 400
-    boss.health.actual = 400
-    boss.dano = 30
-    boss.velocidad = 85
-    boss.radio_vision = 420.0
-    boss.radio_deteccion_cercana = 70.0
+    var hp: int = 400
+    match boss.patron:
+        "lich":
+            hp = 350
+        "treant":
+            hp = 500
+        "forjador":
+            hp = 430
+    boss.health.maximo = hp
+    boss.health.actual = hp
     boss.sprite.scale = Vector2(2.8, 2.8)
-    boss.sprite.modulate = Color(1, 0.25, 0.25)
     boss.xp_valor = 150
     boss.prob_drop_item = 1.0
     boss.drop_rareza = "epico"

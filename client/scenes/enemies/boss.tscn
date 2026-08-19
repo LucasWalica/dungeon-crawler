@@ -1,0 +1,49 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/boss_base.gd" id="1_boss"]
+[ext_resource type="Script" path="res://scripts/combat/health.gd" id="1_health"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/slime_placeholder.png" id="1_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cuerpo"]
+size = Vector2(38, 38)
+
+[node name="Boss" type="CharacterBody2D"]
+motion_mode = 1
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_boss")
+
+[node name="Collision" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_cuerpo")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture = ExtResource("1_tex")
+
+[node name="Eye" type="Polygon2D" parent="Sprite"]
+position = Vector2(0, -8)
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(-3, 2, 3, 2, 0, -5)
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("1_health")
+maximo = 100
+
+[node name="HealthBar" type="ProgressBar" parent="."]
+visible = false
+offset_left = -40.0
+offset_top = -52.0
+offset_right = 40.0
+offset_bottom = -46.0
+show_percentage = false
+
+[node name="AlertLabel" type="Label" parent="."]
+visible = false
+offset_left = -24.0
+offset_top = -50.0
+offset_right = 24.0
+offset_bottom = -22.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 0.35, 0.2, 1)
+theme_override_font_sizes/font_size = 30
+text = "!"

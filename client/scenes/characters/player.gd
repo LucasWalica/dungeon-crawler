@@ -51,6 +51,18 @@ func _ready() -> void:
     spin_hitbox.body_entered.connect(_on_spin_hit)
     GameManager.perk_cambio.connect(_recalcular_mods)
     GameManager.equip_cambio.connect(_recalcular_mods)
+    GameManager.clase_cambio.connect(_aplicar_clase)
+    _aplicar_clase()
+    _recalcular_mods()
+
+
+func _clase() -> Dictionary:
+    return GameManager.CLASES.get(GameManager.clase, GameManager.CLASES["guerrero"])
+
+
+func _aplicar_clase() -> void:
+    """Tinte visual según la clase y recálculo de stats."""
+    modulate = _clase().color
     _recalcular_mods()
 
 
@@ -63,15 +75,16 @@ func _stats_item(id: String) -> float:
 
 
 func _aplicar_crit(base: int) -> int:
-    """Aplica la probabilidad de crítico del equipo (daño x2)."""
-    if randf() * 100.0 < _stats_item("crit"):
+    """Aplica la probabilidad de crítico (clase + equipo): daño x2."""
+    var crit: float = _stats_item("crit") + float(_clase().get("crit", 0))
+    if randf() * 100.0 < crit:
         return base * 2
     return base
 
 
 func _recalcular_mods() -> void:
-    """Reaplica vida máxima según perks y equipo tras ganarlos/cambiarlos."""
-    var nuevo_maximo: int = 100 + 25 * _cuenta_perk("vida") + int(_stats_item("vida"))
+    """Reaplica vida máxima según clase, perks y equipo tras cambiar algo."""
+    var nuevo_maximo: int = maxi(100 + int(_clase().get("vida", 0)) + 25 * _cuenta_perk("vida") + int(_stats_item("vida")), 1)
     var delta: int = nuevo_maximo - health.maximo
     health.maximo = nuevo_maximo
     if delta > 0:
@@ -113,7 +126,7 @@ func _procesar_idle(delta: float) -> void:
     var dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
     if dir != Vector2.ZERO:
         facing = dir
-    velocity = dir * VELOCIDAD * (1.0 + 0.12 * _cuenta_perk("velocidad") + _stats_item("velocidad") / 100.0)
+    velocity = dir * VELOCIDAD * (1.0 + 0.12 * _cuenta_perk("velocidad") + _clase().get("velocidad", 0) / 100.0 + _stats_item("velocidad") / 100.0)
     move_and_slide()
 
     if Input.is_action_just_pressed("dash") and dash_disponible:
@@ -191,7 +204,7 @@ func _on_attack_hit(body: Node2D) -> void:
         return
     _golpeados.append(body)
     if body.has_method("recibir_dano"):
-        var d: int = _aplicar_crit(int(round(DANOS_GOLPE[_paso_combo] * (1.0 + 0.15 * _cuenta_perk("dano")) + _stats_item("dano"))))
+        var d: int = _aplicar_crit(int(round(DANOS_GOLPE[_paso_combo] * (1.0 + 0.15 * _cuenta_perk("dano") + _clase().get("dano", 0) / 100.0) + _stats_item("dano"))))
         body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
         _conteo_combo += 1
@@ -228,7 +241,7 @@ func _on_spin_hit(body: Node2D) -> void:
         return
     _golpeados_giro.append(body)
     if body.has_method("recibir_dano"):
-        var d: int = _aplicar_crit(int(round(DANO_GIRO * (1.0 + 0.15 * _cuenta_perk("dano")) + _stats_item("dano"))))
+        var d: int = _aplicar_crit(int(round(DANO_GIRO * (1.0 + 0.15 * _cuenta_perk("dano") + _clase().get("dano", 0) / 100.0) + _stats_item("dano"))))
         body.recibir_dano(d, global_position)
         AudioManager.play_sfx("hit_enemy")
         _conteo_combo += 1
@@ -240,7 +253,7 @@ func tomar_dano(cantidad: int, desde: Vector2) -> void:
     """Recibe daño externo (enemigos, trampas). Gestiona estados y i-frames."""
     if estado in ["dash", "dolor", "muerto"]:
         return
-    var d: int = maxi(int(round(cantidad * pow(0.88, _cuenta_perk("armadura")) * (1.0 - _stats_item("armadura") / 100.0))), 1)
+    var d: int = maxi(int(round(cantidad * pow(0.88, _cuenta_perk("armadura")) * (1.0 - (_stats_item("armadura") + float(_clase().get("armadura", 0))) / 100.0))), 1)
     if not health.recibir_dano(d):
         return
     estado = "dolor"

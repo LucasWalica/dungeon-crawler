@@ -12,6 +12,8 @@ const ALTO_MUNDO: float = 900.0
 @onready var party_title: Label = $UI/PartyPanel/PartyTitle
 @onready var party_members: Label = $UI/PartyPanel/Members
 @onready var name_input: LineEdit = $UI/NameInput
+@onready var clase_label: Label = $UI/ClaseLabel
+@onready var clase_panel: VBoxContainer = $UI/ClasePanel
 @onready var join_input: LineEdit = $UI/PartyPanel/JoinInput
 @onready var party_list: VBoxContainer = $UI/PartyPanel/PartyList
 @onready var board_panel: Control = $UI/BoardPanel
@@ -50,6 +52,10 @@ func _ready() -> void:
     name_input.text_changed.connect(func(nuevo: String):
         NetworkManager.nombre_local = nuevo)
 
+    _construir_clases()
+    GameManager.clase_cambio.connect(_actualizar_clase_label)
+    _actualizar_clase_label()
+
     board_trigger.body_entered.connect(func(body: Node2D):
         if body == player:
             _cerca_tablon = true
@@ -75,6 +81,21 @@ func _process(_delta: float) -> void:
         _alternar_tablon()
     if Input.is_action_just_pressed("ui_cancel") and _board_abierto:
         _cerrar_tablon()
+
+
+func _construir_clases() -> void:
+    """Botonera de selección de clase (4 clases con stats y color distintos)."""
+    for id in GameManager.CLASES:
+        var info: Dictionary = GameManager.CLASES[id]
+        var b := Button.new()
+        b.text = "%s — %s" % [info.nombre, info.descripcion]
+        b.custom_minimum_size = Vector2(290, 0)
+        b.pressed.connect(GameManager.set_clase.bind(id))
+        clase_panel.add_child(b)
+
+
+func _actualizar_clase_label() -> void:
+    clase_label.text = "Clase: %s" % GameManager.CLASES[GameManager.clase].nombre
 
 
 func _on_conectado() -> void:
