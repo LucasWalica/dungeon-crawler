@@ -26,8 +26,18 @@ const COLOR_ERROR: Color = Color(1, 0.45, 0.35)
 @onready var toast_label: Label = $UI/Root/Toast
 @onready var hint_label: Label = $UI/Root/HintLabel
 @onready var board_trigger: Area2D = $BoardTrigger
+@onready var puntos_label: Label = $UI/Root/TopBar/HB/PuntosLabel
+@onready var btn_arbol: Button = $UI/Root/TopBar/HB/BtnArbol
+@onready var btn_controles: Button = $UI/Root/TopBar/HB/BtnControles
+@onready var arbol_layer: CanvasLayer = $ArbolLayer
+@onready var arbol_puntos_line: Label = $ArbolLayer/Panel/V/PuntosLine
+@onready var arbol_tree: Control = $ArbolLayer/Panel/V/Scroll/Tree
+@onready var controles_layer: CanvasLayer = $ControlesLayer
+@onready var controles_rows: VBoxContainer = $ControlesLayer/Panel/V/Scroll/Rows
 
 var _cerca_tablon: bool = false
+var _nodo_botones: Dictionary = {}
+var _capturando_accion: String = ""
 
 
 func _ready() -> void:
@@ -56,7 +66,16 @@ func _ready() -> void:
 
     _construir_clases()
     GameManager.clase_cambio.connect(_actualizar_clase)
+    GameManager.perk_cambio.connect(_actualizar_puntos)
     _actualizar_clase()
+    _actualizar_puntos()
+
+    btn_arbol.pressed.connect(_toggle_arbol)
+    btn_controles.pressed.connect(_toggle_controles)
+    $ArbolLayer/Panel/V/CerrarArbol.pressed.connect(func(): arbol_layer.hide())
+    $ControlesLayer/Panel/V/H/CerrarControles.pressed.connect(func(): controles_layer.hide())
+    $ControlesLayer/Panel/V/H/Restablecer.pressed.connect(_restablecer_controles)
+    _construir_controles()
 
     $UI/Root/PartyPanel/V/H1/CrearButton.pressed.connect(_crear_party)
     $UI/Root/PartyPanel/V/H1/SalirButton.pressed.connect(_salir_party)
@@ -83,6 +102,35 @@ func _process(_delta: float) -> void:
     if Input.is_action_just_pressed("interact") and _cerca_tablon:
         NetworkManager.pedir_dungeons()
         _toast("Tablón actualizado. Elige una mazmorra a la derecha.")
+    if Input.is_action_just_pressed("ui_cancel"):
+        if arbol_layer and arbol_layer.visible:
+            arbol_layer.hide()
+        elif controles_layer and controles_layer.visible:
+            controles_layer.hide()
+
+
+func _input(event: InputEvent) -> void:
+    if _capturando_accion == "":
+        return
+    if not _capturando_accion:
+        return
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.physical_keycode == KEY_ESCAPE:
+            _capturando_accion = ""
+            if controles_layer: _construir_controles()
+            get_viewport().set_input_as_handled()
+            return
+        InputSetup.reasignar(_capturando_accion, event.physical_keycode)
+        _capturando_accion = ""
+        if controles_layer: _construir_controles()
+        _toast("Control asignado", COLOR_OK)
+        get_viewport().set_input_as_handled()
+    elif event is InputEventMouseButton and event.pressed:
+        InputSetup.reasignar(_capturando_accion, -event.button_index)
+        _capturando_accion = ""
+        if controles_layer: _construir_controles()
+        _toast("Control asignado", COLOR_OK)
+        get_viewport().set_input_as_handled()
 
 
 # --- Tema visual --------------------------------------------------------------
@@ -184,6 +232,172 @@ func _actualizar_clase() -> void:
     for b in clase_grid.get_children():
         if b is Button:
             b.modulate = info.color if b.get_meta("clase") == GameManager.clase else Color.WHITE
+    if arbol_layer.visible:
+        _construir_arbol()
+
+
+# --- Progresión (puntos de árbol) --------------------------------------------
+
+func _actualizar_puntos() -> void:
+    puntos_label.text = "Nivel %d · +%d pts" % [GameManager.nivel, GameManager.perk_puntos]
+    if arbol_layer.visible:
+        _refrescar_arbol()
+
+
+# --- Árbol de clase -----------------------------------------------------------
+
+func _toggle_arbol() -> void:
+    if controles_layer.visible:
+        controles_layer.hide()
+    if arbol_layer.visible:
+        arbol_layer.hide()
+        return
+    _construir_arbol()
+    arbol_layer.show()
+
+
+func _construir_arbol() -> void:
+    for hijo in arbol_tree.get_children():
+        hijo.queue_free()
+    _nodo_botones.clear()
+    var arbol: Dictionary = GameManager.arbol_info()
+    var info_clase: Dictionary = GameManager.CLASES[GameManager.clase]
+    arbol_puntos_line.text = "%s — Nivel %d — +%d puntos" % [info_clase.nombre, GameManager.nivel, GameManager.perk_puntos]
+    arbol_puntos_line.add_theme_color_override("font_color", info_clase.color)
+
+    # Columnas de rama: se derivan del orden de aparición (0, 2, 4); los puentes
+    # van en las columnas 1/3 o centrados abajo (pos.y >= 3).
+    var rama_col: Dictionary = {}
+    var orden_ramas: Array[String] = []
+    for id_nodo in arbol:
+        var rama: String = arbol[id_nodo].rama
+        if rama == "puente":
+            continue
+        if not rama_col.has(rama):
+            rama_col[rama] = [0, 2, 4][orden_ramas.size()]
+            orden_ramas.append(rama)
+
+    for id_nodo in arbol:
+        var nodo: Dictionary = arbol[id_nodo]
+        var col: int
+        var row: int = nodo.pos.y
+        if nodo.rama == "puente":
+            if nodo.pos.y >= 3:
+                col = 2
+                row = 4
+            else:
+                col = 1
+                for p in nodo.prereq:
+                    if rama_col.get(arbol[p].rama, 0) == 4:
+                        col = 3
+        else:
+            col = rama_col.get(nodo.rama, 0)
+
+        var b := Button.new()
+        b.custom_minimum_size = Vector2(190, 96)
+        b.position = Vector2(col * 200 + 20, row * 140 + 30)
+        var reqs: Array[String] = []
+        for p in nodo.prereq:
+            reqs.append(arbol[p].nombre)
+        var req_text: String = " (req: %s)" % ", ".join(reqs) if not reqs.is_empty() else ""
+        var marca: String = "✓ " if nodo.desbloqueado else ""
+        b.text = "%s%s%s\n%s" % [marca, nodo.nombre, req_text, nodo.descripcion]
+        b.add_theme_font_size_override("font_size", 12)
+        var disponible: bool = nodo.disponible and not nodo.desbloqueado and GameManager.perk_puntos > 0
+        b.disabled = not disponible
+        if nodo.desbloqueado:
+            b.modulate = Color(0.6, 0.9, 0.6)
+        elif nodo.disponible:
+            b.modulate = Color(0.95, 0.85, 0.65)
+        else:
+            b.modulate = Color(0.5, 0.48, 0.5)
+        b.pressed.connect(_on_nodo_pulsado.bind(id_nodo))
+        arbol_tree.add_child(b)
+        _nodo_botones[id_nodo] = b
+
+    # Títulos de las sub-ramas.
+    for i in range(orden_ramas.size()):
+        var titulo := Label.new()
+        titulo.text = orden_ramas[i].capitalize()
+        titulo.position = Vector2([0, 2, 4][i] * 200 + 20, 0)
+        titulo.add_theme_font_size_override("font_size", 14)
+        titulo.add_theme_color_override("font_color", Color(0.9, 0.75, 0.45))
+        arbol_tree.add_child(titulo)
+
+
+func _refrescar_arbol() -> void:
+    var arbol: Dictionary = GameManager.arbol_info()
+    arbol_puntos_line.text = "%s — Nivel %d — +%d puntos" % [GameManager.CLASES[GameManager.clase].nombre, GameManager.nivel, GameManager.perk_puntos]
+    for id_nodo in _nodo_botones:
+        var b: Button = _nodo_botones[id_nodo]
+        if not is_instance_valid(b):
+            continue
+        var nodo: Dictionary = arbol[id_nodo]
+        var disponible: bool = nodo.disponible and not nodo.desbloqueado and GameManager.perk_puntos > 0
+        b.disabled = not disponible
+        if nodo.desbloqueado:
+            b.modulate = Color(0.6, 0.9, 0.6)
+        elif nodo.disponible:
+            b.modulate = Color(0.95, 0.85, 0.65)
+        else:
+            b.modulate = Color(0.5, 0.48, 0.5)
+
+
+func _on_nodo_pulsado(id_nodo: String) -> void:
+    if GameManager.desbloquear_nodo(id_nodo):
+        _toast("Nodo desbloqueado", COLOR_OK)
+        _actualizar_puntos()
+    else:
+        _toast("No puedes desbloquear ese nodo todavía", COLOR_ERROR)
+
+
+# --- Controles ----------------------------------------------------------------
+
+func _toggle_controles() -> void:
+    if arbol_layer.visible:
+        arbol_layer.hide()
+    if controles_layer.visible:
+        controles_layer.hide()
+        return
+    _construir_controles()
+    controles_layer.show()
+
+
+func _construir_controles() -> void:
+    for hijo in controles_rows.get_children():
+        hijo.queue_free()
+    for entrada in InputSetup.ACCIONES_UI:
+        var fila := HBoxContainer.new()
+        fila.add_theme_constant_override("separation", 12)
+        var lbl := Label.new()
+        lbl.text = entrada.label
+        lbl.custom_minimum_size = Vector2(320, 0)
+        lbl.add_theme_font_size_override("font_size", 14)
+        fila.add_child(lbl)
+        var valor := Label.new()
+        valor.text = InputSetup.texto_accion(entrada.accion)
+        valor.custom_minimum_size = Vector2(160, 0)
+        valor.add_theme_font_size_override("font_size", 14)
+        fila.add_child(valor)
+        var btn := Button.new()
+        if _capturando_accion == entrada.accion:
+            btn.text = "Pulsa una tecla..."
+        else:
+            btn.text = "Cambiar"
+        btn.pressed.connect(_capturar.bind(entrada.accion))
+        fila.add_child(btn)
+        controles_rows.add_child(fila)
+
+
+func _capturar(accion: String) -> void:
+    _capturando_accion = accion
+    _construir_controles()
+
+
+func _restablecer_controles() -> void:
+    InputSetup.restablecer()
+    _construir_controles()
+    _toast("Controles restablecidos", COLOR_OK)
 
 
 # --- Red ----------------------------------------------------------------------

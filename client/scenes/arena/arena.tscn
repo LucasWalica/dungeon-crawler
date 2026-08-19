@@ -1,0 +1,133 @@
+[gd_scene format=3 uid="uid://dllv10q23u256"]
+
+[ext_resource type="PackedScene" path="res://scenes/arena/pillar.tscn" id="1_pillar"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="1_player_scene"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tope"]
+size = Vector2(1600, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_lados"]
+size = Vector2(40, 900)
+
+[node name="Arena" type="Node2D" unique_id=1522792323]
+
+[node name="Floor" type="Polygon2D" parent="." unique_id=16414727]
+color = Color(0.16, 0.16, 0.2, 1)
+polygon = PackedVector2Array(-800, -450, 800, -450, 800, 450, -800, 450)
+
+[node name="Walls" type="StaticBody2D" parent="." unique_id=1936716301]
+collision_layer = 4
+collision_mask = 0
+
+[node name="WallTopV" type="Polygon2D" parent="Walls" unique_id=1769194291]
+color = Color(0.24, 0.24, 0.29, 1)
+polygon = PackedVector2Array(-800, -450, 800, -450, 800, -410, -800, -410)
+
+[node name="WallBottomV" type="Polygon2D" parent="Walls" unique_id=1815806586]
+color = Color(0.24, 0.24, 0.29, 1)
+polygon = PackedVector2Array(-800, 410, 800, 410, 800, 450, -800, 450)
+
+[node name="WallLeftV" type="Polygon2D" parent="Walls" unique_id=529312876]
+color = Color(0.24, 0.24, 0.29, 1)
+polygon = PackedVector2Array(-800, -450, -760, -450, -760, 450, -800, 450)
+
+[node name="WallRightV" type="Polygon2D" parent="Walls" unique_id=456755956]
+color = Color(0.24, 0.24, 0.29, 1)
+polygon = PackedVector2Array(760, -450, 800, -450, 800, 450, 760, 450)
+
+[node name="TopShape" type="CollisionShape2D" parent="Walls" unique_id=2050778186]
+position = Vector2(0, -430)
+shape = SubResource("RectangleShape2D_tope")
+
+[node name="BottomShape" type="CollisionShape2D" parent="Walls" unique_id=1184351865]
+position = Vector2(0, 430)
+shape = SubResource("RectangleShape2D_tope")
+
+[node name="LeftShape" type="CollisionShape2D" parent="Walls" unique_id=1093840757]
+position = Vector2(-790, 0)
+shape = SubResource("RectangleShape2D_lados")
+
+[node name="RightShape" type="CollisionShape2D" parent="Walls" unique_id=518585595]
+position = Vector2(790, 0)
+shape = SubResource("RectangleShape2D_lados")
+
+[node name="Player" parent="." unique_id=772619058 instance=ExtResource("1_player_scene")]
+
+[node name="Pillar1" parent="." unique_id=1924784109 instance=ExtResource("1_pillar")]
+position = Vector2(-280, -180)
+
+[node name="Pillar2" parent="." unique_id=443982613 instance=ExtResource("1_pillar")]
+position = Vector2(-140, 220)
+
+[node name="Pillar3" parent="." unique_id=203020735 instance=ExtResource("1_pillar")]
+position = Vector2(140, -220)
+
+[node name="Pillar4" parent="." unique_id=1932724559 instance=ExtResource("1_pillar")]
+position = Vector2(280, 180)
+
+[node name="Pillar5" parent="." unique_id=1654004988 instance=ExtResource("1_pillar")]
+position = Vector2(-280, 40)
+
+[node name="Pillar6" parent="." unique_id=1142154730 instance=ExtResource("1_pillar")]
+position = Vector2(280, -40)
+
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=247572427]
+position = Vector2(0, 150)
+
+[node name="Enemies" type="Node2D" parent="." unique_id=666581546]
+
+[node name="EnemySpawns" type="Node2D" parent="." unique_id=1494487750]
+
+[node name="Spawn1" type="Marker2D" parent="EnemySpawns" unique_id=2013385147]
+position = Vector2(-350, -200)
+
+[node name="Spawn2" type="Marker2D" parent="EnemySpawns" unique_id=1988104105]
+position = Vector2(350, -200)
+
+[node name="Spawn3" type="Marker2D" parent="EnemySpawns" unique_id=1930337758]
+position = Vector2(0, 220)
+
+[node name="Spawn4" type="Marker2D" parent="EnemySpawns" unique_id=767538295]
+position = Vector2(-400, 250)
+
+[node name="Spawn5" type="Marker2D" parent="EnemySpawns" unique_id=1517132882]
+position = Vector2(400, 250)
+
+[node name="Spawn6" type="Marker2D" parent="EnemySpawns" unique_id=1714129782]
+position = Vector2(0, -380)
+
+[node name="Spawn7" type="Marker2D" parent="EnemySpawns" unique_id=949765914]
+position = Vector2(-350, 80)
+
+[node name="Spawn8" type="Marker2D" parent="EnemySpawns" unique_id=105503764]
+position = Vector2(350, 80)
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=826653]
+
+[node name="HealthBar" type="ProgressBar" parent="HUD" unique_id=758464276]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 320.0
+offset_bottom = 40.0
+value = 100.0
+
+[node name="DashBar" type="ProgressBar" parent="HUD" unique_id=1352788593]
+offset_left = 20.0
+offset_top = 46.0
+offset_right = 320.0
+offset_bottom = 60.0
+value = 100.0
+
+[node name="LootLabel" type="Label" parent="HUD" unique_id=1765784131]
+offset_left = 20.0
+offset_top = 66.0
+offset_right = 320.0
+offset_bottom = 86.0
+text = "Oro: 0"
+
+[node name="EnemyLabel" type="Label" parent="HUD" unique_id=593317057]
+offset_left = 20.0
+offset_top = 88.0
+offset_right = 320.0
+offset_bottom = 108.0
+text = "Enemigos: 8"

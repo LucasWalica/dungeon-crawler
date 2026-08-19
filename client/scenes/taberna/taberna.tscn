@@ -138,6 +138,19 @@ theme_override_colors/font_color = Color(0.9, 0.65, 0.25, 1)
 theme_override_font_sizes/font_size = 16
 text = "Clase: Guerrero"
 
+[node name="PuntosLabel" type="Label" parent="UI/Root/TopBar/HB"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Nivel 1 · +0 pts"
+
+[node name="BtnArbol" type="Button" parent="UI/Root/TopBar/HB"]
+layout_mode = 2
+text = "Árbol de clase"
+
+[node name="BtnControles" type="Button" parent="UI/Root/TopBar/HB"]
+layout_mode = 2
+text = "Controles"
+
 [node name="PartyPanel" type="PanelContainer" parent="UI/Root"]
 offset_left = 24.0
 offset_top = 88.0
@@ -274,3 +287,113 @@ offset_bottom = 1000.0
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.9, 0.7, 0.3, 1)
 text = ""
+
+[node name="ArbolLayer" type="CanvasLayer" parent="."]
+process_mode = 3
+visible = false
+
+[node name="Backdrop" type="ColorRect" parent="ArbolLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Panel" type="PanelContainer" parent="ArbolLayer"]
+offset_left = 460.0
+offset_top = 90.0
+offset_right = 1460.0
+offset_bottom = 980.0
+
+[node name="V" type="VBoxContainer" parent="ArbolLayer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ArbolLayer/Panel/V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.65, 0.25, 1)
+theme_override_font_sizes/font_size = 22
+text = "ÁRBOL DE CLASE"
+
+[node name="PuntosLine" type="Label" parent="ArbolLayer/Panel/V"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = ""
+
+[node name="Scroll" type="ScrollContainer" parent="ArbolLayer/Panel/V"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Tree" type="Control" parent="ArbolLayer/Panel/V/Scroll"]
+layout_mode = 2
+custom_minimum_size = Vector2(940, 760)
+
+[node name="Hint" type="Label" parent="ArbolLayer/Panel/V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.58, 0.52, 1)
+theme_override_font_sizes/font_size = 13
+text = "Clic en un nodo disponible para gastar 1 punto de árbol. Los prerequisitos se muestran entre paréntesis."
+
+[node name="CerrarArbol" type="Button" parent="ArbolLayer/Panel/V"]
+layout_mode = 2
+text = "Cerrar"
+
+[node name="ControlesLayer" type="CanvasLayer" parent="."]
+process_mode = 3
+visible = false
+
+[node name="Backdrop" type="ColorRect" parent="ControlesLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Panel" type="PanelContainer" parent="ControlesLayer"]
+offset_left = 560.0
+offset_top = 90.0
+offset_right = 1360.0
+offset_bottom = 980.0
+
+[node name="V" type="VBoxContainer" parent="ControlesLayer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ControlesLayer/Panel/V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.65, 0.25, 1)
+theme_override_font_sizes/font_size = 22
+text = "CONTROLES"
+
+[node name="Hint" type="Label" parent="ControlesLayer/Panel/V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.58, 0.52, 1)
+theme_override_font_sizes/font_size = 13
+text = "Pulsa «Cambiar» y después la tecla o botón que quieras asignar."
+
+[node name="Scroll" type="ScrollContainer" parent="ControlesLayer/Panel/V"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="ControlesLayer/Panel/V/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="H" type="HBoxContainer" parent="ControlesLayer/Panel/V"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Restablecer" type="Button" parent="ControlesLayer/Panel/V/H"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Restablecer"
+
+[node name="CerrarControles" type="Button" parent="ControlesLayer/Panel/V/H"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Cerrar"

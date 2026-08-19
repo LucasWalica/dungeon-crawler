@@ -16,3 +16,4 @@ func _on_body_entered(body: Node2D) -> void:
 		CombatFX.numero_dano("+%d" % CURACION, global_position, Color(0.4, 1, 0.5))
 		AudioManager.play_sfx("heart")
 		queue_free()
+		

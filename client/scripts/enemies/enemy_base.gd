@@ -164,6 +164,15 @@ func _procesar_idle(delta: float, ve_jugador: bool) -> void:
     _procesar_patrulla(delta)
 
 
+## Velocidad efectiva según buffs (aturdido se queda quieto, ralentizado a medias).
+func _velocidad_efectiva(base: float) -> float:
+    if _tiene_buff("aturdido"):
+        return 0.0
+    if _tiene_buff("ralentizar"):
+        return base * 0.5
+    return base
+
+
 func _procesar_patrulla(delta: float) -> void:
     if _espera_restante > 0.0:
         # Pausa: escanea girando antes de moverse de nuevo.
@@ -182,7 +191,7 @@ func _procesar_patrulla(delta: float) -> void:
         return
 
     facing = (_wander_target - global_position).normalized()
-    velocity = facing * velocidad_patrulla
+    velocity = facing * _velocidad_efectiva(velocidad_patrulla)
     move_and_slide()
 
 
@@ -190,6 +199,11 @@ func _procesar_perseguir(delta: float, ve_jugador: bool) -> void:
     # Leash: demasiado lejos de casa → vuelve.
     if home_pos.distance_to(global_position) > LEASH_RADIO:
         estado = "volver"
+        return
+
+    if _tiene_buff("aturdido"):
+        velocity = Vector2.ZERO
+        move_and_slide()
         return
 
     if ve_jugador:
@@ -211,7 +225,7 @@ func _procesar_perseguir(delta: float, ve_jugador: bool) -> void:
     var dir_mov: Vector2 = facing
     if mantener_distancia and dist < distancia_ideal:
         dir_mov = -facing
-    velocity = dir_mov * velocidad + _knockback
+    velocity = dir_mov * _velocidad_efectiva(velocidad) + _knockback
     move_and_slide()
     _knockback = _knockback.move_toward(Vector2.ZERO, 700 * delta)
 
@@ -235,7 +249,7 @@ func _procesar_volver(delta: float, ve_jugador: bool) -> void:
         _activar_persecucion()
         return
     facing = (home_pos - global_position).normalized()
-    velocity = facing * velocidad
+    velocity = facing * _velocidad_efectiva(velocidad)
     move_and_slide()
     if global_position.distance_to(home_pos) < DISTANCIA_HOGAR:
         estado = "idle"

@@ -48,21 +48,17 @@ const ALTO_MUNDO: float = GRID.y * ROOM_SIZE
 @onready var status_clase: Label = $StatusLayer/Panel/V/ClaseLine
 @onready var status_text: Label = $StatusLayer/Panel/V/StatusText
 @onready var status_perks: Label = $StatusLayer/Panel/V/PerksLine
-@onready var perk_layer: CanvasLayer = $PerkLayer
-@onready var perk_title: Label = $PerkLayer/Title
-@onready var perk_buttons: Array = [
-    $PerkLayer/Button1,
-    $PerkLayer/Button2,
-    $PerkLayer/Button3,
-]
 @onready var inv_layer: CanvasLayer = $InventoryLayer
 @onready var inv_items: VBoxContainer = $InventoryLayer/Items
 @onready var inv_extra: Button = $InventoryLayer/ExtraButton
+@onready var recurso_bar: ProgressBar = $HUD/RecursoBar
+@onready var recurso_label: Label = $HUD/RecursoLabel
+@onready var skill_bar: HBoxContainer = $HUD/SkillBar
 
 var _restantes: Dictionary = {}
 var _covers_por_sala: Dictionary = {}
 var _boss_muerto: bool = false
-var _opciones: Array[String] = []
+var _skill_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -86,24 +82,25 @@ func _ready() -> void:
     player.combo_cambio.connect(func(conteo: int):
         hud_combo.text = "Combo: %d" % conteo if conteo >= 2 else "")
     player.objetivo_cambio.connect(_on_objetivo_cambio)
+    player.recurso_cambio.connect(_on_recurso_cambio)
     GameManager.loot_cambiado.connect(func(total: int):
         hud_loot.text = "Oro: %d" % total)
     GameManager.xp_cambio.connect(func(nv: int, x: int, nec: int):
-        hud_nivel.text = "Nivel %d" % nv
+        hud_nivel.text = "Nivel %d · +%d pts" % [nv, GameManager.perk_puntos]
         hud_xp.max_value = nec
         hud_xp.value = x)
-    GameManager.perk_disponible.connect(_on_perk_disponible)
-    for i in range(perk_buttons.size()):
-        perk_buttons[i].pressed.connect(_seleccionar_perk.bind(i))
+    for i in range(_skill_buttons.size()):
+        _skill_buttons[i].pressed.connect(_usar_skill.bind(i))
     inv_extra.pressed.connect(_extraer_todo)
     GameManager.mochila_cambio.connect(_actualizar_hud_mochila)
     GameManager.equip_cambio.connect(_actualizar_hud_equip)
     GameManager.fragmentos_cambio.connect(func(v: int):
         hud_fragmentos.text = "Fragmentos: %d" % v)
 
-    hud_nivel.text = "Nivel %d" % GameManager.nivel
+    hud_nivel.text = "Nivel %d · +%d pts" % [GameManager.nivel, GameManager.perk_puntos]
     hud_xp.max_value = GameManager.xp_necesaria()
     hud_xp.value = GameManager.xp
+    _construir_barra_habilidades()
     _actualizar_hud_mochila()
     _actualizar_hud_equip()
     hud_fragmentos.text = "Fragmentos: %d" % GameManager.fragmentos
@@ -115,18 +112,19 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-    if Input.is_key_pressed(KEY_R) and not inv_layer.visible and not status_layer.visible and not perk_layer.visible:
+    if Input.is_key_pressed(KEY_R) and not inv_layer.visible and not status_layer.visible:
         GameManager.iniciar_run(randi())
         SceneManager.cambiar_a("res://scenes/run/room.tscn")
-    if Input.is_action_just_pressed("status") and not perk_layer.visible and not inv_layer.visible:
+    if Input.is_action_just_pressed("status") and not inv_layer.visible:
         _toggle_estado()
-    if Input.is_action_just_pressed("inventory") and not perk_layer.visible and not status_layer.visible:
+    if Input.is_action_just_pressed("inventory") and not status_layer.visible:
         _toggle_inventario()
     if Input.is_action_just_pressed("ui_cancel") and inv_layer.visible:
         _cerrar_inventario()
     if Input.is_action_just_pressed("ui_cancel") and status_layer.visible:
         status_layer.hide()
     _actualizar_panel_objetivo(delta)
+    _refrescar_barra_habilidades()
     # Detección de la sala actual por la posición del jugador.
     var celda: Vector2i = _celda_de(player.global_position)
     if GameManager.run.has(celda) and celda != GameManager.sala_actual:
@@ -134,6 +132,46 @@ func _process(delta: float) -> void:
         _explorar_sala(celda)
         _actualizar_hud_sala()
         _actualizar_minimapa()
+
+
+# --- Barra de recurso y habilidades -------------------------------------------
+
+func _on_recurso_cambio(actual: int, maximo: int) -> void:
+    recurso_bar.max_value = maximo
+    recurso_bar.value = actual
+    recurso_label.text = "%s: %d/%d" % [player.stats_resumen().get("recurso_nombre", "Recurso"), actual, maximo]
+
+
+func _construir_barra_habilidades() -> void:
+    for hijo in skill_bar.get_children():
+        hijo.queue_free()
+    _skill_buttons.clear()
+    for i in range(player.habilidades.size()):
+        var b := Button.new()
+        b.custom_minimum_size = Vector2(130, 64)
+        b.text = "%d\n%s" % [i + 1, player.habilidades[i].get("nombre", "?")]
+        b.add_theme_font_size_override("font_size", 13)
+        skill_bar.add_child(b)
+        _skill_buttons.append(b)
+
+
+func _refrescar_barra_habilidades() -> void:
+    for i in range(_skill_buttons.size()):
+        var cd: float = player._cooldowns_hab[i] if i < player._cooldowns_hab.size() else 0.0
+        var coste: float = float(player.habilidades[i].get("coste", 0))
+        if cd > 0.0:
+            _skill_buttons[i].text = "%d\n%.1fs" % [i + 1, cd]
+            _skill_buttons[i].disabled = true
+        elif player.recurso_actual < coste:
+            _skill_buttons[i].text = "%d\n%s\nFalta %d" % [i + 1, player.habilidades[i].get("nombre", "?"), int(coste - player.recurso_actual)]
+            _skill_buttons[i].disabled = true
+        else:
+            _skill_buttons[i].text = "%d\n%s\n(%d)" % [i + 1, player.habilidades[i].get("nombre", "?"), int(coste)]
+            _skill_buttons[i].disabled = false
+
+
+func _usar_skill(i: int) -> void:
+    player._usar_habilidad(i)
 
 
 # --- Construcción de la mazmorra ---------------------------------------------
@@ -468,45 +506,7 @@ func _respawn_jugador() -> void:
     player.show()
 
 
-# --- Perks / inventario -------------------------------------------------------
-
-func _on_perk_disponible() -> void:
-    if GameManager.perk_puntos > 0 and not perk_layer.visible and not inv_layer.visible and not status_layer.visible:
-        _abrir_perks()
-
-
-func _abrir_perks() -> void:
-    get_tree().paused = true
-    _opciones = GameManager.perks_disponibles()
-    _refrescar_opciones()
-    perk_title.text = "Nivel %d — elige un perk" % GameManager.nivel
-    perk_layer.show()
-
-
-func _refrescar_opciones() -> void:
-    var n: int = mini(_opciones.size(), perk_buttons.size())
-    for i in range(perk_buttons.size()):
-        if i < n:
-            var info: Dictionary = GameManager.PERKS.get(_opciones[i], {})
-            perk_buttons[i].text = "%s\n%s" % [info.get("nombre", "?"), info.get("descripcion", "")]
-            perk_buttons[i].disabled = false
-            perk_buttons[i].visible = true
-        else:
-            perk_buttons[i].visible = false
-            perk_buttons[i].disabled = true
-
-
-func _seleccionar_perk(indice: int) -> void:
-    if indice < 0 or indice >= _opciones.size():
-        return
-    GameManager.ganar_perk(_opciones[indice])
-    if GameManager.perk_puntos > 0:
-        _opciones = GameManager.perks_disponibles()
-        _refrescar_opciones()
-    else:
-        perk_layer.hide()
-        get_tree().paused = false
-
+# --- Inventario --------------------------------------------------------------
 
 func _toggle_inventario() -> void:
     if inv_layer.visible:
@@ -626,17 +626,20 @@ func _toggle_estado() -> void:
 
 func _refrescar_estado() -> void:
     var clase_info: Dictionary = GameManager.CLASES[GameManager.clase]
-    status_clase.text = "%s — Nivel %d" % [clase_info.nombre, GameManager.nivel]
+    status_clase.text = "%s — Nivel %d — +%d pts de árbol" % [clase_info.nombre, GameManager.nivel, GameManager.perk_puntos]
     status_clase.add_theme_color_override("font_color", clase_info.color)
     var s: Dictionary = player.stats_resumen()
     var lineas: Array[String] = [
         "Vida: %d / %d" % [s.vida_actual, s.vida_max],
-        "Daño (golpe / giro): %d / %d" % [s.dano_golpe, s.dano_giro],
+        "Daño básico: %d   Daño giro: %d" % [s.dano_basico, s.dano_giro],
         "Crítico: %.0f%%" % s.crit,
         "Velocidad: %.0f" % s.velocidad,
         "Reducción de daño: %.0f%%" % s.armadura,
-        "Recarga dash: %.2fs   Recarga giro: %.2fs" % [s.dash_cd, s.giro_cd],
+        "Recarga dash: %.2fs" % s.dash_cd,
+        "%s: %d / %d" % [s.recurso_nombre, s.recurso_actual, s.recurso_max],
     ]
+    if s.elemento != "":
+        lineas.append("Elemento activo: %s" % s.elemento.capitalize())
     if s.regen > 0:
         lineas.append("Regeneración: +%d PV/s" % s.regen)
     if s.vampiro > 0:
@@ -644,7 +647,8 @@ func _refrescar_estado() -> void:
     lineas.append("XP ganada: x%.2f" % s.xp_mult)
     status_text.text = "\n".join(lineas)
     var partes: Array[String] = []
-    for id in GameManager.perks:
-        var p: Dictionary = GameManager.PERKS[id]
-        partes.append("%s (+%d)" % [p.nombre, GameManager.perk_cuenta(id)])
-    status_perks.text = "Perks: " + (", ".join(partes) if not partes.is_empty() else "ninguno")
+    for id_nodo in GameManager.nodos:
+        var info: Dictionary = GameManager.arbol_clase().get(id_nodo, {})
+        if not info.is_empty():
+            partes.append(info.get("nombre", id_nodo))
+    status_perks.text = "Nodos: " + (", ".join(partes) if not partes.is_empty() else "ninguno")
