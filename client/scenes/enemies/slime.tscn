@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/slime.gd" id="1_slime"]
+[ext_resource type="Script" path="res://scripts/combat/health.gd" id="1_health"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/slime_placeholder.png" id="1_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cuerpo"]
+size = Vector2(28, 26)
+
+[node name="Slime" type="CharacterBody2D"]
+motion_mode = 1
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_slime")
+
+[node name="Collision" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_cuerpo")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture = ExtResource("1_tex")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("1_health")
+maximo = 30

@@ -5,8 +5,8 @@ config_version=5
 [application]
 
 config/name="Brotherhood of the Vault"
-run/main_scene="res://scenes/main/Main.tscn"
-config/features=PackedStringArray("4.6")
+run/main_scene="res://scenes/arena/arena.tscn"
+config/features=PackedStringArray("4.7")
 
 [autoload]
 
@@ -15,6 +15,7 @@ GameManager="*res://autoload/GameManager.gd"
 NetworkManager="*res://autoload/NetworkManager.gd"
 AudioManager="*res://autoload/AudioManager.gd"
 SceneManager="*res://autoload/SceneManager.gd"
+CombatFX="*res://autoload/CombatFX.gd"
 
 [display]
 
