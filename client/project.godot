@@ -1,0 +1,35 @@
+; Configuración del proyecto Brotherhood of the Vault.
+; Engine configuration file. Config version 5 = Godot 4.x
+config_version=5
+
+[application]
+
+config/name="Brotherhood of the Vault"
+run/main_scene="res://scenes/main/Main.tscn"
+config/features=PackedStringArray("4.6")
+
+[autoload]
+
+InputSetup="*res://autoload/InputSetup.gd"
+GameManager="*res://autoload/GameManager.gd"
+NetworkManager="*res://autoload/NetworkManager.gd"
+AudioManager="*res://autoload/AudioManager.gd"
+SceneManager="*res://autoload/SceneManager.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.075, 0.07, 0.105, 1)
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
